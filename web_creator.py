@@ -1,0 +1,833 @@
+#!/usr/bin/env python3
+"""
+aiseed web creator — テンプレート駆動型ホームページ生成ツール
+
+テンプレートJSONからUI/プロンプトを動的生成。
+農園、クライミング、その他あらゆるサイトに対応。
+
+依存: Python のみ（Flet + claude-agent-sdk + requests）
+認証: Claude Pro/Max（claude login）
+Node.js 不要。ANTHROPIC_API_KEY 不要。
+
+Usage:
+    python aiseed_creator.py
+"""
+
+import asyncio, json, os, threading, webbrowser
+from pathlib import Path
+from datetime import datetime
+from typing import Any
+import flet as ft
+import requests
+
+BASE_DIR = Path(__file__).parent
+TEMPLATES_DIR = BASE_DIR / "templates"
+PROJECTS_DIR = BASE_DIR / "projects"
+CONFIG_FILE = BASE_DIR / "config.json"
+
+def load_json(path, default=None):
+    if path.exists(): return json.loads(path.read_text("utf-8"))
+    return default if default is not None else {}
+
+def save_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), "utf-8")
+
+def list_templates():
+    tpls = []
+    if TEMPLATES_DIR.exists():
+        for f in sorted(TEMPLATES_DIR.glob("*.json")):
+            try:
+                t = json.loads(f.read_text("utf-8"))
+                tpls.append({"path": f, "id": t.get("template_id",""), "name": t.get("template_name",""),
+                             "icon": t.get("icon","📄")})
+            except: pass
+    return tpls
+
+# ── MCP Tools ──
+def create_tools(project_dir):
+    from claude_agent_sdk import tool, create_sdk_mcp_server
+    data_file = project_dir / "site_data.json"
+    config_file = project_dir / "config.json"
+    history_file = project_dir / "history.json"
+
+    @tool("get_site_data", "サイトの全データ（テンプレート情報含む）をJSON形式で取得", {})
+    async def get_site_data(args):
+        return {"content": [{"type": "text", "text": json.dumps(load_json(data_file, {}), ensure_ascii=False, indent=2)}]}
+    @tool("get_deploy_config", "デプロイ設定を取得", {})
+    async def get_deploy_config(args):
+        return {"content": [{"type": "text", "text": json.dumps(load_json(config_file, {}), ensure_ascii=False)}]}
+    @tool("save_deploy_config", "デプロイ設定を保存", {"project_name": str})
+    async def save_deploy_config(args):
+        c = load_json(config_file, {}); c["cf_project_name"] = args["project_name"]; save_json(config_file, c)
+        return {"content": [{"type": "text", "text": f"保存: {args['project_name']}.pages.dev"}]}
+    @tool("log_action", "操作を記録", {"action": str, "detail": str})
+    async def log_action(args):
+        h = load_json(history_file, [])
+        h.append({"timestamp": datetime.now().isoformat(), "action": args["action"], "detail": args["detail"]})
+        save_json(history_file, h)
+        return {"content": [{"type": "text", "text": f"記録: {args['action']}"}]}
+    return create_sdk_mcp_server(name="aiseed", version="1.0.0",
+                                  tools=[get_site_data, get_deploy_config, save_deploy_config, log_action])
+
+def build_system_prompt(output_dir, pages, context, wp_theme_ref=None):
+    page_list = "".join(f"  - {p['filename']:20s} … {p['title']}（{p['description']}）\n" for p in pages)
+
+    wp_ref_section = ""
+    if wp_theme_ref and wp_theme_ref.get("name"):
+        tags = ", ".join(wp_theme_ref.get("tags",[])) if wp_theme_ref.get("tags") else ""
+        wp_ref_section = f"""
+## デザイン参照: WordPress テーマ「{wp_theme_ref['name']}」
+ユーザーがこのWordPressテーマのデザインを参考にしたいと選択しました。
+WordPressは使いません。pure HTML/CSS/JS で、このテーマの雰囲気・レイアウト・配色を参考にしてください。
+- テーマ名: {wp_theme_ref['name']}
+- スクリーンショット: {wp_theme_ref.get('screenshot_url','')}
+- 説明: {wp_theme_ref.get('description','')}
+- タグ: {tags}
+- プレビュー: {wp_theme_ref.get('preview_url','')}
+このテーマのデザイン要素（レイアウト構成、カラースキーム、タイポグラフィの雰囲気、セクションの配置）を参考に、
+pure HTML/CSS/JS でオリジナルのサイトを生成してください。テーマのコードをコピーするのではなく、
+デザインの方向性を参考にする形です。"""
+
+    return f"""{context}
+
+## ツール
+- get_site_data: サイトの全データ取得（pages配列にページ構成も含む）
+- get_deploy_config / save_deploy_config: デプロイ設定
+- log_action: 操作記録
+- Write / Edit / Read / Bash: ファイル操作
+
+## 出力先（複数ページ構成）
+{output_dir}/ 以下に以下のファイルを生成:
+  - css/style.css   … 共通スタイルシート
+{page_list}
+ユーザーが定義したページ構成に従ってください。
+{wp_ref_section}
+## 複数ページ共通ルール
+1. 全ページで共通のヘッダー（ナビゲーション）とフッターを持つ
+2. ナビは相対パスリンク（./about.html 等）
+3. 共通CSSは css/style.css に分離。ページ固有は <style> タグ
+4. 全ページに OGPタグ、meta description
+5. レスポンシブ・モバイルファースト
+6. セマンティックHTML5、日本語
+
+日本語で応答してください。"""
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+#  メインアプリ
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+def main(page: ft.Page):
+    page.title = "aiseed web creator"
+    page.theme_mode = ft.ThemeMode.DARK
+    page.bgcolor = "#141418"
+    page.padding = 0
+    page.window.width = 1100
+    page.window.height = 800
+
+    # ── State ──
+    current_template = {"ref": None}  # mutable container
+    current_project_dir = {"ref": None}
+    data = {}
+    config = load_json(CONFIG_FILE, {})
+    is_building = False
+    log_list = ft.ListView(expand=True, spacing=2, auto_scroll=True)
+    content_area = ft.Column(expand=True)
+
+    def C(key):
+        t = current_template["ref"]
+        if t and "theme" in t: return t["theme"].get(key, "#888")
+        defaults = {"dark":"#141418","mid":"#1e1e2a","accent":"#6c8ee0","green":"#4a9","text":"#e0e0e0",
+                    "text2":"#888","surface":"#1e1e2a","border":"#333"}
+        return defaults.get(key, "#888")
+
+    def add_log(text, color=None):
+        log_list.controls.append(ft.Text(f"[{datetime.now():%H:%M:%S}] {text}", size=12,
+            color=color or C("text2"), selectable=True))
+        page.update()
+
+    # ━━━ Template selector (start screen) ━━━
+    def show_start_screen():
+        content_area.controls.clear()
+        tpls = list_templates()
+        cards = []
+        for t in tpls:
+            tid = t["id"]
+            def _select(e, tid=tid, tpath=t["path"]):
+                load_template(tpath)
+            cards.append(ft.Container(
+                content=ft.Column([
+                    ft.Text(t["icon"], size=36),
+                    ft.Text(t["name"], size=16, weight=ft.FontWeight.W_600, color="#e0e0e0"),
+                    ft.Text(t["id"], size=11, color="#888"),
+                ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=6),
+                width=200, height=140, border_radius=12, bgcolor="#1e1e2a",
+                border=ft.border.all(1, "#333"),
+                alignment=ft.Alignment.CENTER,
+                on_click=_select, ink=True,
+            ))
+
+        # 既存プロジェクト
+        existing = []
+        if PROJECTS_DIR.exists():
+            for d in sorted(PROJECTS_DIR.iterdir()):
+                df = d / "site_data.json"
+                if df.exists():
+                    sd = load_json(df)
+                    name = sd.get("_template_name", d.name)
+                    def _open(e, path=d):
+                        load_project(path)
+                    existing.append(ft.Container(
+                        content=ft.Row([
+                            ft.Text("📂", size=16),
+                            ft.Column([
+                                ft.Text(d.name, size=13, weight=ft.FontWeight.W_600, color="#e0e0e0"),
+                                ft.Text(name, size=11, color="#888"),
+                            ], spacing=2, expand=True),
+                        ], spacing=10),
+                        bgcolor="#1e1e2a", border_radius=8, padding=ft.Padding(all=12),
+                        border=ft.border.all(1, "#333"), on_click=_open, ink=True,
+                    ))
+
+        content_area.controls.append(ft.Container(
+            content=ft.Column([
+                ft.Container(height=40),
+                ft.Text("aiseed web creator", size=28, weight=ft.FontWeight.W_700, color="#e0e0e0",
+                         text_align=ft.TextAlign.CENTER),
+                ft.Text("テンプレートを選んで始めましょう", size=14, color="#888",
+                         text_align=ft.TextAlign.CENTER),
+                ft.Container(height=24),
+                ft.Row(cards, alignment=ft.MainAxisAlignment.CENTER, spacing=16, wrap=True),
+                ft.Container(height=24),
+                *([ ft.Text("既存プロジェクト", size=13, color="#888"),
+                    *existing ] if existing else []),
+            ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, scroll=ft.ScrollMode.AUTO),
+            expand=True, padding=ft.Padding(all=40),
+        ))
+        page.update()
+
+    # ━━━ Load template / project ━━━
+    def load_template(tpl_path):
+        tpl = json.loads(tpl_path.read_text("utf-8"))
+        current_template["ref"] = tpl
+        # Create new project
+        proj_name = ft.TextField(label="プロジェクト名", hint_text="例: my-farm-site",
+            border_color="#333", focused_border_color=tpl["theme"]["accent"],
+            bgcolor="#1e1e2a", text_style=ft.TextStyle(color="#e0e0e0", size=14),
+            label_style=ft.TextStyle(color="#888", size=12), border_radius=8)
+
+        def _create(e):
+            name = proj_name.value.strip().replace(" ", "-").lower()
+            if not name: return
+            proj_dir = PROJECTS_DIR / name
+            proj_dir.mkdir(parents=True, exist_ok=True)
+            (proj_dir / "output").mkdir(exist_ok=True)
+            # Init data
+            d = {"_template_id": tpl["template_id"], "_template_name": tpl["template_name"]}
+            for sec in tpl.get("data_sections", []):
+                d[sec["id"]] = tpl.get("default_data", {}).get(sec["id"], {} if sec["type"]=="fields" else [])
+            d["pages"] = list(tpl.get("default_pages", []))
+            d["site"] = {"style": tpl["site_styles"][0] if tpl.get("site_styles") else "",
+                         "color_theme": tpl["color_themes"][0] if tpl.get("color_themes") else "", "extra_request": ""}
+            save_json(proj_dir / "site_data.json", d)
+            load_project(proj_dir)
+
+        content_area.controls.clear()
+        content_area.controls.append(ft.Container(
+            content=ft.Column([
+                ft.Container(height=60),
+                ft.Text(f"{tpl['icon']} {tpl['template_name']}", size=22, weight=ft.FontWeight.W_700, color="#e0e0e0"),
+                ft.Text("新しいプロジェクトを作成", size=14, color="#888"),
+                ft.Container(height=16),
+                proj_name,
+                ft.Container(height=8),
+                ft.ElevatedButton(content=ft.Text("作成して開始"), bgcolor=tpl["theme"]["accent"],
+                    color="white", height=44, on_click=_create),
+                ft.Container(height=16),
+                ft.TextButton(content=ft.Text("← テンプレート選択に戻る"), on_click=lambda e: show_start_screen()),
+            ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, width=400),
+            expand=True, alignment=ft.Alignment.CENTER,
+        ))
+        page.update()
+
+    def load_project(proj_dir):
+        nonlocal data, is_building
+        current_project_dir["ref"] = proj_dir
+        data_file = proj_dir / "site_data.json"
+        data.clear()
+        data.update(load_json(data_file, {}))
+
+        # Find template
+        tpl_id = data.get("_template_id", "")
+        tpl = None
+        for f in TEMPLATES_DIR.glob("*.json"):
+            t = json.loads(f.read_text("utf-8"))
+            if t.get("template_id") == tpl_id:
+                tpl = t; break
+        if not tpl:
+            add_log(f"⚠ テンプレート '{tpl_id}' が見つかりません")
+            show_start_screen(); return
+        current_template["ref"] = tpl
+        is_building = False
+        show_editor(proj_dir, tpl)
+
+    # ━━━ Editor UI (dynamic from template) ━━━
+    def show_editor(proj_dir, tpl):
+        content_area.controls.clear()
+        output_dir = proj_dir / "output"
+        site_file = output_dir / "index.html"
+        theme = tpl["theme"]
+
+        def _field(lbl, val="", hint="", multiline=False, expand=False):
+            return ft.TextField(label=lbl, value=val, hint_text=hint, multiline=multiline,
+                min_lines=3 if multiline else 1, max_lines=6 if multiline else 1,
+                border_color=theme["border"], focused_border_color=theme["accent"],
+                label_style=ft.TextStyle(color=theme["text2"], size=12),
+                text_style=ft.TextStyle(color=theme["text"], size=13),
+                bgcolor=theme["surface"], border_radius=8,
+                content_padding=ft.Padding(horizontal=12, vertical=10), expand=expand)
+
+        def _sec(title, controls):
+            return ft.Container(content=ft.Column([
+                ft.Text(title, size=13, weight=ft.FontWeight.W_700, color=theme["accent"]),
+                ft.Divider(height=1, color=theme["border"]), *controls
+            ], spacing=10), padding=ft.Padding(bottom=16))
+
+        # ── Dynamic form generation ──
+        field_refs = {}  # section_id -> {key: widget}
+        list_containers = {}  # section_id -> ft.Column
+
+        def _make_widget(f, val, theme, expand=False):
+            """フィールド定義からウィジェットを生成（date/datetime/markdown対応）"""
+            ftype = f.get("type", "")
+            if ftype == "checkbox":
+                return ft.Checkbox(label=f["label"], value=bool(val),
+                    check_color=theme["accent"], active_color=theme["accent"])
+            elif ftype == "date":
+                # 日付フィールド: TextField + DatePicker
+                tf = _field(f["label"], str(val) if val else "", f.get("hint","今日の日付"), expand=expand)
+                def _pick_date(e, tf=tf):
+                    def _on_pick(e2):
+                        if e2.control.value:
+                            tf.value = e2.control.value.strftime("%Y-%m-%d")
+                            page.update()
+                    dp = ft.DatePicker(on_change=_on_pick)
+                    page.overlay.append(dp)
+                    dp.open = True
+                    page.update()
+                return ft.Row([tf, ft.IconButton(icon=ft.Icons.CALENDAR_MONTH,
+                    icon_color=theme["accent"], icon_size=20, on_click=_pick_date)], spacing=4, expand=expand)
+            elif ftype == "datetime":
+                tf = _field(f["label"], str(val) if val else "", f.get("hint","2026-04-01 10:00"), expand=expand)
+                def _pick_dt(e, tf=tf):
+                    def _on_pick(e2):
+                        if e2.control.value:
+                            tf.value = e2.control.value.strftime("%Y-%m-%d") + " " + (tf.value.split(" ")[-1] if " " in tf.value else "10:00")
+                            page.update()
+                    dp = ft.DatePicker(on_change=_on_pick)
+                    page.overlay.append(dp)
+                    dp.open = True
+                    page.update()
+                return ft.Row([tf, ft.IconButton(icon=ft.Icons.CALENDAR_MONTH,
+                    icon_color=theme["accent"], icon_size=20, on_click=_pick_dt)], spacing=4, expand=expand)
+            elif ftype == "markdown":
+                # マークダウンエディタ: 大きめテキストエリア + プレビュートグル
+                tf = ft.TextField(label=f["label"], value=str(val) if val else "",
+                    hint_text=f.get("hint","マークダウン記法で記述できます"),
+                    multiline=True, min_lines=8, max_lines=20,
+                    border_color=theme["border"], focused_border_color=theme["accent"],
+                    label_style=ft.TextStyle(color=theme["text2"], size=12),
+                    text_style=ft.TextStyle(color=theme["text"], size=13, font_family="monospace"),
+                    bgcolor=theme["surface"], border_radius=8,
+                    content_padding=ft.Padding(horizontal=12, vertical=10), expand=expand)
+                md_preview = ft.Markdown(value="", selectable=True,
+                    extension_set=ft.MarkdownExtensionSet.GITHUB_WEB, expand=expand)
+                md_container = ft.Container(content=md_preview, bgcolor=theme["surface"],
+                    border_radius=8, padding=ft.Padding(all=12), border=ft.border.all(1, theme["border"]),
+                    visible=False, expand=expand)
+                def _toggle_preview(e, tf=tf, md_preview=md_preview, mc=md_container):
+                    mc.visible = not mc.visible
+                    if mc.visible:
+                        md_preview.value = tf.value or "*プレビューする内容がありません*"
+                    page.update()
+                preview_btn = ft.TextButton(content=ft.Text("👁 プレビュー", size=11, color=theme["text2"]),
+                    on_click=_toggle_preview)
+                return ft.Column([ft.Row([ft.Text(f["label"], size=12, color=theme["text2"]), preview_btn],
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN), tf, md_container], spacing=4, expand=expand)
+            elif "choices" in f:
+                return ft.Dropdown(label=f["label"], value=str(val) if val else f["choices"][0],
+                    options=[ft.dropdown.Option(c) for c in f["choices"]],
+                    border_color=theme["border"], bgcolor=theme["surface"],
+                    text_style=ft.TextStyle(color=theme["text"], size=13),
+                    label_style=ft.TextStyle(color=theme["text2"], size=12),
+                    width=250, border_radius=8)
+            else:
+                return _field(f["label"], str(val) if val else "", f.get("hint",""), f.get("multiline",False), expand=expand)
+
+        def _get_widget_value(w):
+            """ウィジェットから値を取得（Rowラップ等を考慮）"""
+            if isinstance(w, ft.Row) and w.controls:
+                # date/datetime: Row[TextField, IconButton]
+                return w.controls[0].value if hasattr(w.controls[0], 'value') else ""
+            elif isinstance(w, ft.Column) and len(w.controls) >= 2:
+                # markdown: Column[Row, TextField, Container]
+                return w.controls[1].value if hasattr(w.controls[1], 'value') else ""
+            elif hasattr(w, 'value'):
+                return w.value
+            return ""
+
+        sections_ui = []
+        for sec in tpl.get("data_sections", []):
+            sid = sec["id"]
+            if sec["type"] == "fields":
+                refs = {}
+                controls = []
+                for f in sec["fields"]:
+                    k = f["key"]
+                    val = data.get(sid, {}).get(k, f.get("default", ""))
+                    w = _make_widget(f, val, theme)
+                    refs[k] = w
+                    controls.append(w)
+                field_refs[sid] = refs
+                sections_ui.append(_sec(sec["title"], controls))
+
+            elif sec["type"] == "list":
+                lc = ft.Column(spacing=6)
+                list_containers[sid] = lc
+
+                def _rebuild_list(sid=sid, lc=lc, sec=sec):
+                    lc.controls.clear()
+                    items = data.get(sid, [])
+                    for i, item in enumerate(items):
+                        idx = i
+                        def _del(e, sid=sid, idx=idx):
+                            data[sid].pop(idx)
+                            save_json(proj_dir / "site_data.json", data)
+                            _rebuild_list(sid, list_containers[sid], sec)
+                            page.update()
+                        def _edit(e, sid=sid, idx=idx, sec=sec):
+                            _open_edit_dlg(sid, idx, sec)
+                        title = item.get(sec.get("item_label_key","name"), "?")
+                        sub_tpl = sec.get("item_subtitle_template","")
+                        try: sub = sub_tpl.format(**{k: item.get(k,"") for k in [f["key"] for f in sec["fields"]]})
+                        except: sub = ""
+                        # 日付があれば表示
+                        date_val = ""
+                        for f in sec["fields"]:
+                            if f.get("type") in ("date","datetime") and item.get(f["key"]):
+                                date_val = f"📅 {item[f['key']]}  "
+                                break
+                        lc.controls.append(ft.Container(
+                            content=ft.Row([ft.Column([
+                                ft.Text(f"{date_val}{title}", size=13, weight=ft.FontWeight.W_600, color=theme["text"]),
+                                ft.Text(sub, size=11, color=theme["text2"]),
+                            ], expand=True, spacing=2),
+                            ft.Row([
+                                ft.IconButton(icon=ft.Icons.EDIT_OUTLINED, icon_color=theme["text2"], icon_size=16, on_click=_edit),
+                                ft.IconButton(icon=ft.Icons.DELETE_OUTLINE, icon_color=theme["text2"], icon_size=16, on_click=_del),
+                            ], spacing=0)]),
+                            bgcolor=theme["surface"], border_radius=8, padding=ft.Padding(all=10),
+                            border=ft.border.all(1, theme["border"])))
+
+                _rebuild_list()
+
+                # 追加/編集ダイアログ生成
+                def _make_item_dlg(sid, sec, lc, edit_idx=None):
+                    """追加 or 編集ダイアログを生成"""
+                    existing = data.get(sid, [])[edit_idx] if edit_idx is not None else {}
+                    is_edit = edit_idx is not None
+                    dlg_fields = {}
+                    dlg_controls = []
+                    for f in sec["fields"]:
+                        val = existing.get(f["key"], f.get("default","")) if is_edit else ""
+                        w = _make_widget(f, val, theme, expand=True)
+                        dlg_fields[f["key"]] = w
+                        dlg_controls.append(w)
+
+                    def _save(e):
+                        item = {}
+                        for f in sec["fields"]:
+                            item[f["key"]] = _get_widget_value(dlg_fields[f["key"]])
+                        label_key = sec.get("item_label_key","name")
+                        if not item.get(label_key,""): return
+                        if is_edit:
+                            data[sid][edit_idx] = item
+                        else:
+                            data.setdefault(sid, []).append(item)
+                        save_json(proj_dir / "site_data.json", data)
+                        _rebuild_list(sid, list_containers[sid], sec)
+                        action = "更新" if is_edit else "追加"
+                        add_log(f"✅ {action}: {item.get(label_key,'')}", theme["green"])
+                        dlg.open = False; page.update()
+
+                    title_text = f"{sec['title']}を{'編集' if is_edit else '追加'}"
+                    h = min(len(sec["fields"])*65, 500)
+                    # markdown フィールドがあればダイアログを大きく
+                    if any(f.get("type")=="markdown" for f in sec["fields"]): h = min(h + 200, 600)
+
+                    dlg = ft.AlertDialog(
+                        title=ft.Text(title_text, size=16, weight=ft.FontWeight.W_600),
+                        content=ft.Container(width=520, content=ft.Column(dlg_controls, spacing=10,
+                            scroll=ft.ScrollMode.AUTO, height=h)),
+                        actions=[
+                            ft.TextButton(content=ft.Text("キャンセル"),
+                                on_click=lambda e: (setattr(dlg,'open',False), page.update())),
+                            ft.ElevatedButton(content=ft.Text("保存" if is_edit else "追加"),
+                                bgcolor=theme["accent"], color="white", on_click=_save)])
+                    return dlg
+
+                def _open_add_dlg(e, sid=sid, sec=sec, lc=lc):
+                    dlg = _make_item_dlg(sid, sec, lc)
+                    page.overlay.append(dlg); dlg.open = True; page.update()
+
+                def _open_edit_dlg(sid, idx, sec):
+                    dlg = _make_item_dlg(sid, sec, list_containers[sid], edit_idx=idx)
+                    page.overlay.append(dlg); dlg.open = True; page.update()
+
+                sections_ui.append(_sec(sec["title"], [lc,
+                    ft.ElevatedButton(content=ft.Text(f"＋ {sec['title']}を追加"),
+                        bgcolor=theme["surface"], color=theme["text"], on_click=_open_add_dlg)]))
+
+        # ── Pages UI ──
+        page_cards = ft.Column(spacing=6)
+        def _rebuild_pages():
+            page_cards.controls.clear()
+            for i, pg in enumerate(data.get("pages",[])):
+                idx=i
+                def _del_pg(e, idx=idx):
+                    data["pages"].pop(idx); save_json(proj_dir/"site_data.json",data); _rebuild_pages(); page.update()
+                page_cards.controls.append(ft.Container(
+                    content=ft.Row([
+                        ft.Container(content=ft.Text(f"{i+1}",size=11,color=theme["text2"]),
+                            width=24,height=24,border_radius=12,bgcolor=theme["border"],alignment=ft.Alignment.CENTER),
+                        ft.Column([
+                            ft.Text(f"{pg['title']}  ({pg['filename']})",size=13,weight=ft.FontWeight.W_600,color=theme["text"]),
+                            ft.Text(pg.get("description",""),size=11,color=theme["text2"]),
+                        ],expand=True,spacing=2),
+                        ft.IconButton(icon=ft.Icons.DELETE_OUTLINE,icon_color=theme["text2"],icon_size=16,on_click=_del_pg),
+                    ],spacing=8),bgcolor=theme["surface"],border_radius=8,
+                    padding=ft.Padding(horizontal=12,vertical=8),border=ft.border.all(1,theme["border"])))
+        _rebuild_pages()
+
+        pg_fn=_field("ファイル名",hint="例: gallery.html"); pg_title=_field("タイトル"); pg_desc=_field("内容の説明")
+        pg_dlg=ft.AlertDialog(title=ft.Text("ページ追加"),
+            content=ft.Container(width=400,content=ft.Column([pg_fn,pg_title,pg_desc],spacing=10,height=200)),
+            actions=[ft.TextButton(content=ft.Text("キャンセル"),on_click=lambda e:(setattr(pg_dlg,'open',False),page.update())),
+                     ft.ElevatedButton(content=ft.Text("追加"),bgcolor=theme["accent"],color="white",
+                        on_click=lambda e:_add_page())])
+        def _add_page():
+            fn=pg_fn.value.strip(); t=pg_title.value.strip()
+            if not fn or not t: return
+            if not fn.endswith(".html"): fn+=".html"
+            data.setdefault("pages",[]).append({"filename":fn,"title":t,"description":pg_desc.value})
+            save_json(proj_dir/"site_data.json",data); _rebuild_pages()
+            pg_fn.value="";pg_title.value="";pg_desc.value=""; pg_dlg.open=False; page.update()
+
+        # ── Site settings ──
+        st = data.get("site",{})
+        s_style=ft.Dropdown(label="デザイン",value=st.get("style",""),
+            options=[ft.dropdown.Option(s) for s in tpl.get("site_styles",["デフォルト"])],
+            border_color=theme["border"],bgcolor=theme["surface"],text_style=ft.TextStyle(color=theme["text"],size=13),
+            label_style=ft.TextStyle(color=theme["text2"],size=12),width=220,border_radius=8)
+        s_color=ft.Dropdown(label="カラーテーマ",value=st.get("color_theme",""),
+            options=[ft.dropdown.Option(c) for c in tpl.get("color_themes",["デフォルト"])],
+            border_color=theme["border"],bgcolor=theme["surface"],text_style=ft.TextStyle(color=theme["text"],size=13),
+            label_style=ft.TextStyle(color=theme["text2"],size=12),width=220,border_radius=8)
+        s_extra=_field("追加リクエスト",st.get("extra_request",""),"自由にリクエスト",multiline=True)
+
+        # ── WordPress Theme Browser ──
+        wp_search=ft.TextField(label="WPテーマ検索",hint_text="例: farm, restaurant, business",
+            border_color=theme["border"],focused_border_color=theme["accent"],
+            bgcolor=theme["surface"],text_style=ft.TextStyle(color=theme["text"],size=13),
+            label_style=ft.TextStyle(color=theme["text2"],size=12),border_radius=8,expand=True,
+            on_submit=lambda e:_search_wp_themes(e))
+        wp_results=ft.Column(spacing=8)
+        wp_selected_info=ft.Text(
+            f"選択中: {data.get('wp_theme_ref',{}).get('name','なし')}" if data.get('wp_theme_ref') else "テーマ未選択（検索してデザイン参考を選べます）",
+            size=12,color=theme["text2"])
+
+        def _search_wp_themes(e):
+            q=wp_search.value.strip()
+            if not q: return
+            wp_results.controls.clear()
+            wp_results.controls.append(ft.Text("検索中...",size=12,color=theme["text2"]))
+            page.update()
+            def _fetch():
+                try:
+                    url=f"https://api.wordpress.org/themes/info/1.2/?action=query_themes&request[search]={q}&request[per_page]=12"
+                    r=requests.get(url,timeout=15)
+                    themes=r.json().get("themes",[]) if r.ok else []
+                    wp_results.controls.clear()
+                    if not themes:
+                        wp_results.controls.append(ft.Text("テーマが見つかりませんでした",size=12,color=theme["text2"]))
+                        page.update(); return
+                    # グリッド表示
+                    row_items=[]
+                    for t in themes[:12]:
+                        screenshot=t.get("screenshot_url","")
+                        name=t.get("name","")
+                        slug=t.get("slug","")
+                        desc=t.get("description","")[:100]
+                        tags=", ".join(list(t.get("tags",{}).values())[:5]) if isinstance(t.get("tags"),dict) else ""
+                        def _select_theme(e, t=t):
+                            ref={"name":t.get("name",""),"slug":t.get("slug",""),
+                                 "screenshot_url":t.get("screenshot_url",""),
+                                 "description":t.get("description","")[:300],
+                                 "tags":list(t.get("tags",{}).values())[:10] if isinstance(t.get("tags"),dict) else [],
+                                 "homepage":t.get("homepage",""),
+                                 "preview_url":t.get("preview_url","")}
+                            data["wp_theme_ref"]=ref
+                            save_json(proj_dir/"site_data.json",data)
+                            wp_selected_info.value=f"✅ 選択: {ref['name']}（Claudeがこのデザインを参考にします）"
+                            wp_selected_info.color=theme["green"]
+                            add_log(f"🎨 WPテーマ参照: {ref['name']}",theme["green"])
+                            page.update()
+                        card=ft.Container(
+                            content=ft.Column([
+                                ft.Image(src=screenshot,width=200,height=150,fit=ft.ImageFit.COVER,
+                                    border_radius=ft.border_radius.only(top_left=8,top_right=8)) if screenshot else ft.Container(height=150,bgcolor=theme["border"]),
+                                ft.Container(content=ft.Column([
+                                    ft.Text(name,size=12,weight=ft.FontWeight.W_600,color=theme["text"],
+                                        max_lines=1,overflow=ft.TextOverflow.ELLIPSIS),
+                                    ft.Text(tags[:40] if tags else desc[:40],size=10,color=theme["text2"],
+                                        max_lines=1,overflow=ft.TextOverflow.ELLIPSIS),
+                                ],spacing=2),padding=ft.Padding(horizontal=8,vertical=6)),
+                            ],spacing=0),
+                            width=210,border_radius=8,bgcolor=theme["surface"],
+                            border=ft.border.all(1,theme["border"]),
+                            on_click=_select_theme,ink=True)
+                        row_items.append(card)
+                    wp_results.controls.append(ft.Row(row_items,wrap=True,spacing=10,run_spacing=10))
+                except Exception as ex:
+                    wp_results.controls.clear()
+                    wp_results.controls.append(ft.Text(f"エラー: {ex}",size=12,color="#ef4444"))
+                page.update()
+            threading.Thread(target=_fetch,daemon=True).start()
+
+        def _clear_wp_theme(e):
+            data.pop("wp_theme_ref",None)
+            save_json(proj_dir/"site_data.json",data)
+            wp_selected_info.value="テーマ未選択"
+            wp_selected_info.color=theme["text2"]
+            page.update()
+
+        # ── Save ──
+        def save_data(e=None):
+            for sid, refs in field_refs.items():
+                sec_data = {}
+                for k, w in refs.items():
+                    sec_data[k] = _get_widget_value(w)
+                data[sid] = sec_data
+            data["site"] = {"style":s_style.value,"color_theme":s_color.value,"extra_request":s_extra.value}
+            save_json(proj_dir / "site_data.json", data)
+            add_log("✅ 保存しました", theme["green"])
+            sb = ft.SnackBar(content=ft.Text("保存しました"), bgcolor=theme["green"])
+            page.overlay.append(sb); sb.open=True; page.update()
+
+        # ── Data Tab ──
+        tab_data = ft.Container(content=ft.Column([
+            *sections_ui,
+            _sec("ページ構成",[
+                ft.Text("生成するHTMLページを自由に追加・削除",size=11,color=theme["text2"]),
+                page_cards,
+                ft.ElevatedButton(content=ft.Text("＋ ページ追加"),bgcolor=theme["surface"],color=theme["text"],
+                    on_click=lambda e:(page.overlay.append(pg_dlg),setattr(pg_dlg,'open',True),page.update()))]),
+            _sec("デザイン参照（WordPressテーマ）",[
+                ft.Text("世界中のデザイナーが作ったWPテーマからデザインの参考を選べます（WordPress自体は不要）",
+                    size=11,color=theme["text2"]),
+                wp_selected_info,
+                ft.Row([wp_search,
+                    ft.IconButton(icon=ft.Icons.SEARCH,icon_color=theme["accent"],on_click=_search_wp_themes),
+                    ft.TextButton(content=ft.Text("クリア",size=11),on_click=_clear_wp_theme),
+                ],spacing=4),
+                wp_results]),
+            _sec("サイトデザイン",[ft.Row([s_style,s_color],spacing=12),s_extra]),
+            ft.Container(content=ft.ElevatedButton(content=ft.Text("💾 保存"),
+                bgcolor=theme["accent"],color="white",width=200,height=44,on_click=save_data),
+                alignment=ft.Alignment.CENTER,padding=ft.Padding(vertical=16)),
+        ],spacing=6,scroll=ft.ScrollMode.AUTO),expand=True,padding=ft.Padding(all=20))
+
+        # ── Build Tab ──
+        chat_input=ft.TextField(hint_text="修正指示を入力...",border_color=theme["border"],
+            focused_border_color=theme["accent"],bgcolor=theme["surface"],
+            text_style=ft.TextStyle(color=theme["text"],size=13),border_radius=8,expand=True,
+            on_submit=lambda e:send_msg(e))
+        build_prog=ft.ProgressBar(visible=False,color=theme["accent"],bgcolor=theme["border"])
+
+        def _agent(prompt,initial=False):
+            nonlocal is_building
+            async def _run():
+                nonlocal is_building
+                try:
+                    from claude_agent_sdk import ClaudeSDKClient,ClaudeAgentOptions,AssistantMessage,ResultMessage,TextBlock,ToolUseBlock
+                    srv=create_tools(proj_dir)
+                    sys_prompt=build_system_prompt(str(output_dir.resolve()),data.get("pages",[]),
+                        tpl.get("system_prompt_context",""), data.get("wp_theme_ref"))
+                    opts=ClaudeAgentOptions(system_prompt=sys_prompt,
+                        allowed_tools=["Read","Write","Edit","Bash",
+                            "mcp__aiseed__get_site_data","mcp__aiseed__get_deploy_config",
+                            "mcp__aiseed__save_deploy_config","mcp__aiseed__log_action"],
+                        permission_mode="acceptEdits",mcp_servers={"aiseed":srv},
+                        cwd=str(proj_dir),max_turns=40)
+                    async with ClaudeSDKClient(options=opts) as client:
+                        await client.query(prompt)
+                        async for msg in client.receive_response():
+                            if isinstance(msg,AssistantMessage):
+                                for b in msg.content:
+                                    if isinstance(b,TextBlock): add_log(f"Claude: {b.text}",theme["text"])
+                                    elif isinstance(b,ToolUseBlock):
+                                        l=b.name
+                                        if b.name=="Write": l=f"Write → {b.input.get('file_path','')}"
+                                        elif b.name=="Edit": l=f"Edit → {b.input.get('file_path','')}"
+                                        elif b.name.startswith("mcp__aiseed__"): l="🔧 "+b.name.replace("mcp__aiseed__","")
+                                        add_log(f"  ⚙ {l}",theme["text2"])
+                            elif isinstance(msg,ResultMessage):
+                                p=[]
+                                if msg.total_cost_usd is not None: p.append(f"${msg.total_cost_usd:.4f}")
+                                if msg.num_turns: p.append(f"{msg.num_turns}ターン")
+                                if p: add_log(f"📊 {' / '.join(p)}",theme["text2"])
+                    add_log("✅ 完了",theme["green"])
+                except ImportError: add_log("❌ claude-agent-sdk未インストール","#ef4444")
+                except Exception as ex: add_log(f"❌ {ex}","#ef4444")
+                finally: is_building=False; build_prog.visible=False; page.update()
+            asyncio.run(_run())
+
+        def _build_prompt():
+            pages=data.get("pages",[])
+            pl=", ".join(f"{p['filename']}({p['title']})" for p in pages)
+            return f"サイトを複数ページで作成。\n1.get_site_dataでデータ取得（pages配列あり）\n2.css/style.css→Write\n3.以下をWrite: {pl}\n4.全ページ共通ナビ\n5.log_action\n生成後ページ構成を報告。"
+
+        def start_build(e):
+            nonlocal is_building
+            if is_building: return
+            is_building=True;build_prog.visible=True;page.update();save_data()
+            add_log("▶ サイト生成開始...",theme["accent"])
+            threading.Thread(target=_agent,args=(_build_prompt(),True),daemon=True).start()
+        def send_msg(e):
+            nonlocal is_building
+            msg=chat_input.value.strip()
+            if not msg or is_building: return
+            chat_input.value="";is_building=True;build_prog.visible=True;page.update()
+            add_log(f"あなた: {msg}",theme["accent"])
+            threading.Thread(target=_agent,args=(msg,),daemon=True).start()
+        def preview(e):
+            if not site_file.exists(): add_log("⚠ サイト未生成","#eab308"); return
+            import http.server,functools; port=8080
+            def _s():
+                h=functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(output_dir))
+                try: s=http.server.HTTPServer(("",port),h); add_log(f"🌐 http://localhost:{port}",theme["green"]); webbrowser.open(f"http://localhost:{port}"); s.serve_forever()
+                except OSError: webbrowser.open(f"http://localhost:{port}"); add_log(f"🌐 http://localhost:{port}",theme["green"])
+            threading.Thread(target=_s,daemon=True).start()
+        def auto_build(e):
+            nonlocal is_building
+            if is_building: return
+            is_building=True;build_prog.visible=True;page.update();save_data()
+            add_log("▶ 自動ビルド開始...",theme["accent"])
+            p=_build_prompt()+"\n\nさらに:Readで全ページ品質チェック（リンク整合性、データ反映）。問題あればEdit。"
+            threading.Thread(target=_agent,args=(p,True),daemon=True).start()
+
+        tab_build=ft.Container(content=ft.Column([
+            ft.Container(content=ft.Row([
+                ft.ElevatedButton(content=ft.Text("⚡ 生成"),bgcolor=theme["accent"],color="white",height=38,on_click=start_build),
+                ft.ElevatedButton(content=ft.Text("🔄 自動ビルド"),bgcolor=theme["green"],color="white",height=38,on_click=auto_build),
+                ft.ElevatedButton(content=ft.Text("👁 プレビュー"),bgcolor=theme["surface"],color=theme["text"],height=38,on_click=preview),
+            ],spacing=8),padding=ft.Padding(bottom=8)),
+            build_prog,
+            ft.Container(content=log_list,bgcolor=theme["surface"],border_radius=8,
+                border=ft.border.all(1,theme["border"]),padding=ft.Padding(all=12),expand=True),
+            ft.Row([chat_input,ft.IconButton(icon=ft.Icons.SEND,icon_color=theme["accent"],on_click=send_msg)],spacing=8),
+        ],spacing=8),expand=True,padding=ft.Padding(all=20))
+
+        # ── Deploy Tab ──
+        proj_config=load_json(proj_dir/"config.json",{})
+        d_proj=_field("プロジェクト名",proj_config.get("cf_project_name",""),"例: my-site")
+        d_acct=_field("Account ID",proj_config.get("cf_account_id",""))
+        d_token=ft.TextField(label="APIトークン",value=proj_config.get("cf_api_token",""),
+            password=True,can_reveal_password=True,border_color=theme["border"],
+            focused_border_color=theme["accent"],bgcolor=theme["surface"],
+            text_style=ft.TextStyle(color=theme["text"],size=13),
+            label_style=ft.TextStyle(color=theme["text2"],size=12),border_radius=8,
+            content_padding=ft.Padding(horizontal=12,vertical=10))
+        d_result=ft.Text("",size=13,selectable=True)
+
+        def deploy(e):
+            n=d_proj.value.strip();acct=d_acct.value.strip();token=d_token.value.strip()
+            if not all([n,acct,token]):
+                d_result.value="⚠ 全て入力してください";d_result.color="#eab308";page.update();return
+            if not site_file.exists():
+                d_result.value="⚠ サイト未生成";d_result.color="#eab308";page.update();return
+            pc={"cf_project_name":n,"cf_account_id":acct,"cf_api_token":token}
+            save_json(proj_dir/"config.json",pc)
+            d_result.value="⏳ デプロイ中...";d_result.color=theme["text2"];page.update()
+            def _r():
+                try:
+                    base=f"https://api.cloudflare.com/client/v4/accounts/{acct}/pages/projects"
+                    headers={"Authorization":f"Bearer {token}"}
+                    r=requests.get(f"{base}/{n}",headers=headers,timeout=30)
+                    if r.status_code==404:
+                        r2=requests.post(base,headers={**headers,"Content-Type":"application/json"},
+                            json={"name":n,"production_branch":"main"},timeout=30)
+                        if not r2.ok:
+                            d_result.value=f"❌ {r2.json().get('errors',[{}])[0].get('message','失敗')}";d_result.color="#ef4444";page.update();return
+                    files={}
+                    for fp in output_dir.rglob("*"):
+                        if fp.is_file():
+                            rel="/"+fp.relative_to(output_dir).as_posix()
+                            files[rel]=(fp.name,fp.read_bytes(),"application/octet-stream")
+                    r3=requests.post(f"{base}/{n}/deployments",headers=headers,files=files,timeout=120)
+                    if r3.ok:
+                        url=r3.json().get("result",{}).get("url",f"https://{n}.pages.dev")
+                        d_result.value=f"✅ デプロイ成功！({len(files)}ファイル)\n{url}";d_result.color=theme["green"]
+                    else:
+                        d_result.value=f"❌ {r3.json().get('errors',[{}])[0].get('message','失敗')}";d_result.color="#ef4444"
+                except Exception as ex: d_result.value=f"❌ {ex}";d_result.color="#ef4444"
+                page.update()
+            threading.Thread(target=_r,daemon=True).start()
+
+        tab_deploy=ft.Container(content=ft.Column([
+            ft.Container(content=ft.Column([
+                ft.Row([ft.Icon(icon=ft.Icons.CLOUD_UPLOAD,color=theme["accent"],size=28),
+                    ft.Text("Cloudflare Pages デプロイ",size=18,weight=ft.FontWeight.W_700,color=theme["text"])],spacing=10),
+                ft.Divider(color=theme["border"]),d_proj,d_acct,d_token,
+                ft.Text("My Profile → API Tokens → Cloudflare Pages:Edit",size=11,color=theme["text2"]),
+                ft.Container(height=8),
+                ft.Row([ft.ElevatedButton(content=ft.Text("🚀 デプロイ"),bgcolor=theme["accent"],color="white",height=44,width=160,on_click=deploy),
+                    ft.ElevatedButton(content=ft.Text("📄 HTMLを開く"),bgcolor=theme["surface"],color=theme["text"],height=44,
+                        on_click=lambda e:webbrowser.open(f"http://localhost:8080") if site_file.exists() else None)],spacing=12),
+                ft.Container(height=8),d_result,
+            ],spacing=10),bgcolor=theme["surface"],border_radius=12,padding=ft.Padding(all=24),
+                border=ft.border.all(1,theme["border"]),width=520),
+        ],horizontal_alignment=ft.CrossAxisAlignment.CENTER,scroll=ft.ScrollMode.AUTO),expand=True,padding=ft.Padding(all=20))
+
+        # ── Tabs ──
+        tabs=ft.Tabs(selected_index=0,animation_duration=200,
+            label_color=theme["accent"],unselected_label_color=theme["text2"],
+            indicator_color=theme["accent"],divider_color=theme["border"],
+            label_padding=ft.Padding(horizontal=16,vertical=8),
+            label_text_style=ft.TextStyle(size=13,weight=ft.FontWeight.W_600),
+            tabs=[ft.Tab(label="📋 データ",content=tab_data),
+                  ft.Tab(label="⚡ ビルド",content=tab_build),
+                  ft.Tab(label="☁️ デプロイ",content=tab_deploy)],expand=True)
+
+        header=ft.Container(content=ft.Row([
+            ft.Row([
+                ft.Container(content=ft.Text(tpl.get("icon","📄"),size=20),width=40,height=40,
+                    border_radius=10,bgcolor=theme["accent"],alignment=ft.Alignment.CENTER),
+                ft.Column([ft.Text("aiseed web creator",size=14,weight=ft.FontWeight.W_700,color=theme["text"]),
+                           ft.Text(f"{tpl['template_name']} — {proj_dir.name}",size=11,color=theme["text2"])],spacing=0),
+            ],spacing=10),
+            ft.TextButton(content=ft.Text("← プロジェクト一覧"),on_click=lambda e:show_start_screen()),
+        ],alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+        bgcolor=theme["mid"],padding=ft.Padding(horizontal=20,vertical=12),
+        border=ft.border.only(bottom=ft.BorderSide(1,theme["border"])))
+
+        content_area.controls.clear()
+        content_area.controls.append(ft.Column([header,tabs],expand=True,spacing=0))
+        page.update()
+
+    # ── Start ──
+    page.add(content_area)
+    show_start_screen()
+
+if __name__ == "__main__":
+    ft.run(main)

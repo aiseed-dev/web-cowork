@@ -1,0 +1,20 @@
+[project]
+name = "aiseed-web-creator"
+version = "0.1.0"
+description = "テンプレート駆動型ホームページ生成ツール — Claude が複数ページサイトを自律生成"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = [
+    "claude-agent-sdk>=0.1.0",
+    "rich>=13.0.0",
+    "flet>=0.82.0",
+    "requests>=2.31.0",
+]
+
+[project.scripts]
+aiseed-creator = "aiseed_creator:main"
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
