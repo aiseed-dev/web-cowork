@@ -180,6 +180,9 @@ Claude Agent SDK に渡すシステムプロンプトの「テンプレート固
 | `date` | TextField + DatePicker | 日付選択（YYYY-MM-DD） |
 | `datetime` | TextField + DatePicker | 日付時刻（YYYY-MM-DD HH:MM） |
 | `markdown` | TextField(大) + プレビュー | マークダウンエディタ |
+| `image` | ファイル選択 + プレビュー | 画像アップロード（`output/images/` に保存） |
+
+`image` タイプでは `"multiple": true` を指定すると複数画像を選択できます。
 
 `choices` を指定すると `type` に関わらず Dropdown になります。
 

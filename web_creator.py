@@ -13,7 +13,7 @@ Usage:
     python aiseed_creator.py
 """
 
-import asyncio, json, os, threading, webbrowser, xml.etree.ElementTree as ET, re, html as html_mod
+import asyncio, json, os, shutil, threading, webbrowser, xml.etree.ElementTree as ET, re, html as html_mod
 from pathlib import Path
 from datetime import datetime
 from typing import Any
@@ -226,6 +226,13 @@ pure HTML/CSS/JS でオリジナルのサイトを生成してください。テ
 ## データ不足時の対応
 - データが空欄・未入力の項目がある場合は、テンプレートに合った自然なプレースホルダーテキストを使用してサイトを生成してください。
 - データが不足していてもビルドを中断せず、必ずファイルを出力してください。
+
+## 画像の取り扱い
+- ユーザーがアップロードした画像は images/ ディレクトリにあります
+- site_dataの各フィールドで "images/xxx.jpg" のようなパスが指定されている場合、その画像を使用してください
+- 複数画像は "images/a.jpg,images/b.jpg" のカンマ区切り形式です
+- ユーザー画像がない項目は、system_prompt_contextの指示に従いUnsplash等のフリー画像を使用してください
+- img タグには必ず alt 属性を適切に設定してください
 
 ## 複数ページ共通ルール
 1. 全ページで共通のヘッダー（ナビゲーション）とフッターを持つ
@@ -461,6 +468,58 @@ def main(page: ft.Page):
                     page.update()
                 return ft.Row([tf, ft.IconButton(icon=ft.Icons.CALENDAR_MONTH,
                     icon_color=theme["accent"], icon_size=20, on_click=_pick_dt)], spacing=4, expand=expand)
+            elif ftype == "image":
+                # 画像フィールド: サムネイルプレビュー + ファイル選択ボタン
+                img_path_field = ft.TextField(value=str(val) if val else "", visible=False)
+                img_preview = ft.Image(src=str(val) if val else "", width=160, height=120,
+                    fit=ft.ImageFit.COVER, border_radius=8, visible=bool(val))
+                img_label = ft.Text(
+                    os.path.basename(str(val)) if val else "画像を選択",
+                    size=11, color=theme["text2"], max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
+                multiple = f.get("multiple", False)
+
+                def _on_img_pick(e: ft.FilePickerResultEvent, ipf=img_path_field, ip=img_preview, il=img_label):
+                    if not e.files: return
+                    images_dir = output_dir / "images"
+                    images_dir.mkdir(parents=True, exist_ok=True)
+                    if multiple:
+                        paths = []
+                        for fi in e.files:
+                            dest = images_dir / fi.name
+                            shutil.copy2(fi.path, dest)
+                            paths.append(f"images/{fi.name}")
+                        ipf.value = ",".join(paths)
+                        ip.src = str(images_dir / e.files[0].name)
+                        ip.visible = True
+                        il.value = f"{len(paths)}枚選択済み"
+                    else:
+                        fi = e.files[0]
+                        dest = images_dir / fi.name
+                        shutil.copy2(fi.path, dest)
+                        ipf.value = f"images/{fi.name}"
+                        ip.src = str(dest)
+                        ip.visible = True
+                        il.value = fi.name
+                    page.update()
+
+                picker = ft.FilePicker(on_result=_on_img_pick)
+                page.overlay.append(picker)
+                exts = ["png", "jpg", "jpeg", "gif", "webp", "svg"]
+                pick_btn = ft.IconButton(icon=ft.Icons.ADD_PHOTO_ALTERNATE,
+                    icon_color=theme["accent"], icon_size=24, tooltip="画像を選択",
+                    on_click=lambda e, p=picker, m=multiple: p.pick_files(
+                        dialog_title="画像を選択", allowed_extensions=exts,
+                        allow_multiple=m))
+                def _clear_img(e, ipf=img_path_field, ip=img_preview, il=img_label):
+                    ipf.value = ""; ip.visible = False; il.value = "画像を選択"; page.update()
+                clear_btn = ft.IconButton(icon=ft.Icons.CLEAR, icon_color=theme["text2"],
+                    icon_size=16, tooltip="クリア", on_click=_clear_img)
+                return ft.Column([
+                    ft.Text(f["label"], size=12, color=theme["text2"]),
+                    img_preview,
+                    ft.Row([pick_btn, il, clear_btn], spacing=4),
+                    img_path_field,
+                ], spacing=4, expand=expand)
             elif ftype == "markdown":
                 # マークダウンエディタ: 大きめテキストエリア + プレビュートグル
                 tf = ft.TextField(label=f["label"], value=str(val) if val else "",
@@ -501,6 +560,10 @@ def main(page: ft.Page):
                 # date/datetime: Row[TextField, IconButton]
                 return w.controls[0].value if hasattr(w.controls[0], 'value') else ""
             elif isinstance(w, ft.Column) and len(w.controls) >= 2:
+                # image: Column[Text, Image, Row, TextField(hidden)] — last control is hidden TextField
+                last = w.controls[-1]
+                if isinstance(last, ft.TextField) and not last.visible:
+                    return last.value or ""
                 # markdown: Column[Row, TextField, Container]
                 return w.controls[1].value if hasattr(w.controls[1], 'value') else ""
             elif hasattr(w, 'value'):

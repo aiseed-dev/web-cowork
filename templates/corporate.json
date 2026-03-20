@@ -14,6 +14,8 @@
       "title": "会社情報",
       "type": "fields",
       "fields": [
+        {"key": "hero_image", "label": "メイン画像（トップページ）", "type": "image", "hint": "オフィス・製品・チームの写真"},
+        {"key": "logo", "label": "ロゴ画像", "type": "image"},
         {"key": "name", "label": "会社名", "hint": "例: 株式会社○○"},
         {"key": "name_en", "label": "会社名（英語）", "hint": "例: ○○ Corporation"},
         {"key": "tagline", "label": "キャッチコピー", "hint": "例: テクノロジーで未来をつくる"},
@@ -61,12 +63,12 @@
       "item_label_key": "name",
       "item_subtitle_template": "{category}",
       "fields": [
+        {"key": "photo", "label": "サービス画像", "type": "image"},
         {"key": "name", "label": "サービス名"},
         {"key": "category", "label": "カテゴリ"},
         {"key": "description", "label": "説明", "multiline": true},
         {"key": "target", "label": "対象", "hint": "例: 中小企業、個人事業主"},
-        {"key": "price_range", "label": "価格帯（任意）", "hint": "例: 月額5万円〜"},
-        {"key": "image_keyword", "label": "画像キーワード", "hint": "例: web development（Unsplash検索用）"}
+        {"key": "price_range", "label": "価格帯（任意）", "hint": "例: 月額5万円〜"}
       ]
     },
     {
@@ -104,11 +106,11 @@
       "item_label_key": "name",
       "item_subtitle_template": "{position}",
       "fields": [
+        {"key": "photo", "label": "顔写真", "type": "image"},
         {"key": "name", "label": "氏名"},
         {"key": "position", "label": "役職"},
         {"key": "department", "label": "部署"},
-        {"key": "bio", "label": "プロフィール", "multiline": true},
-        {"key": "photo_keyword", "label": "写真キーワード", "hint": "例: business person（Unsplash検索用）"}
+        {"key": "bio", "label": "プロフィール", "multiline": true}
       ]
     },
     {
@@ -169,7 +171,7 @@
   ],
 
   "default_data": {
-    "company": {"name": "", "name_en": "", "tagline": "", "description": "", "established": "", "ceo": "", "employees": "", "capital": "", "address": "", "tel": "", "fax": "", "industry": "IT・ソフトウェア"},
+    "company": {"name": "", "name_en": "", "tagline": "", "description": "", "established": "", "ceo": "", "employees": "", "capital": "", "address": "", "tel": "", "fax": "", "industry": "IT・ソフトウェア", "hero_image": "", "logo": ""},
     "contact": {"email": "", "website": "", "linkedin": "", "x_twitter": "", "facebook": "", "instagram": "", "youtube": ""},
     "strengths": [],
     "services": [],
