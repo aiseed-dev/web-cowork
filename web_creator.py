@@ -241,7 +241,7 @@ def main(page: ft.Page):
                 ft.Container(height=16),
                 proj_name,
                 ft.Container(height=8),
-                ft.ElevatedButton(content=ft.Text("作成して開始"), bgcolor=tpl["theme"]["accent"],
+                ft.Button(content=ft.Text("作成して開始"), bgcolor=tpl["theme"]["accent"],
                     color="white", height=44, on_click=_create),
                 ft.Container(height=16),
                 ft.TextButton(content=ft.Text("← テンプレート選択に戻る"), on_click=lambda e: show_start_screen()),
@@ -472,7 +472,7 @@ def main(page: ft.Page):
                         actions=[
                             ft.TextButton(content=ft.Text("キャンセル"),
                                 on_click=lambda e: (setattr(dlg,'open',False), page.update())),
-                            ft.ElevatedButton(content=ft.Text("保存" if is_edit else "追加"),
+                            ft.Button(content=ft.Text("保存" if is_edit else "追加"),
                                 bgcolor=theme["accent"], color="white", on_click=_save)])
                     return dlg
 
@@ -485,7 +485,7 @@ def main(page: ft.Page):
                     page.overlay.append(dlg); dlg.open = True; page.update()
 
                 sections_ui.append(_sec(sec["title"], [lc,
-                    ft.ElevatedButton(content=ft.Text(f"＋ {sec['title']}を追加"),
+                    ft.Button(content=ft.Text(f"＋ {sec['title']}を追加"),
                         bgcolor=theme["surface"], color=theme["text"], on_click=_open_add_dlg)]))
 
         # ── Pages UI ──
@@ -513,7 +513,7 @@ def main(page: ft.Page):
         pg_dlg=ft.AlertDialog(title=ft.Text("ページ追加"),
             content=ft.Container(width=400,content=ft.Column([pg_fn,pg_title,pg_desc],spacing=10,height=200)),
             actions=[ft.TextButton(content=ft.Text("キャンセル"),on_click=lambda e:(setattr(pg_dlg,'open',False),page.update())),
-                     ft.ElevatedButton(content=ft.Text("追加"),bgcolor=theme["accent"],color="white",
+                     ft.Button(content=ft.Text("追加"),bgcolor=theme["accent"],color="white",
                         on_click=lambda e:_add_page())])
         def _add_page():
             fn=pg_fn.value.strip(); t=pg_title.value.strip()
@@ -630,7 +630,7 @@ def main(page: ft.Page):
             _sec("ページ構成",[
                 ft.Text("生成するHTMLページを自由に追加・削除",size=11,color=theme["text2"]),
                 page_cards,
-                ft.ElevatedButton(content=ft.Text("＋ ページ追加"),bgcolor=theme["surface"],color=theme["text"],
+                ft.Button(content=ft.Text("＋ ページ追加"),bgcolor=theme["surface"],color=theme["text"],
                     on_click=lambda e:(page.overlay.append(pg_dlg),setattr(pg_dlg,'open',True),page.update()))]),
             _sec("デザイン参照（WordPressテーマ）",[
                 ft.Text("世界中のデザイナーが作ったWPテーマからデザインの参考を選べます（WordPress自体は不要）",
@@ -642,7 +642,7 @@ def main(page: ft.Page):
                 ],spacing=4),
                 wp_results]),
             _sec("サイトデザイン",[ft.Row([s_style,s_color],spacing=12),s_extra]),
-            ft.Container(content=ft.ElevatedButton(content=ft.Text("💾 保存"),
+            ft.Container(content=ft.Button(content=ft.Text("💾 保存"),
                 bgcolor=theme["accent"],color="white",width=200,height=44,on_click=save_data),
                 alignment=ft.Alignment.CENTER,padding=ft.Padding.symmetric(vertical=16)),
         ],spacing=6,scroll=ft.ScrollMode.AUTO),expand=True,padding=ft.Padding.all(20))
@@ -728,9 +728,9 @@ def main(page: ft.Page):
 
         tab_build=ft.Container(content=ft.Column([
             ft.Container(content=ft.Row([
-                ft.ElevatedButton(content=ft.Text("⚡ 生成"),bgcolor=theme["accent"],color="white",height=38,on_click=start_build),
-                ft.ElevatedButton(content=ft.Text("🔄 自動ビルド"),bgcolor=theme["green"],color="white",height=38,on_click=auto_build),
-                ft.ElevatedButton(content=ft.Text("👁 プレビュー"),bgcolor=theme["surface"],color=theme["text"],height=38,on_click=preview),
+                ft.Button(content=ft.Text("⚡ 生成"),bgcolor=theme["accent"],color="white",height=38,on_click=start_build),
+                ft.Button(content=ft.Text("🔄 自動ビルド"),bgcolor=theme["green"],color="white",height=38,on_click=auto_build),
+                ft.Button(content=ft.Text("👁 プレビュー"),bgcolor=theme["surface"],color=theme["text"],height=38,on_click=preview),
             ],spacing=8),padding=ft.Padding.only(bottom=8)),
             build_prog,
             ft.Container(content=log_list,bgcolor=theme["surface"],border_radius=8,
@@ -791,8 +791,8 @@ def main(page: ft.Page):
                 ft.Divider(color=theme["border"]),d_proj,d_acct,d_token,
                 ft.Text("My Profile → API Tokens → Cloudflare Pages:Edit",size=11,color=theme["text2"]),
                 ft.Container(height=8),
-                ft.Row([ft.ElevatedButton(content=ft.Text("🚀 デプロイ"),bgcolor=theme["accent"],color="white",height=44,width=160,on_click=deploy),
-                    ft.ElevatedButton(content=ft.Text("📄 HTMLを開く"),bgcolor=theme["surface"],color=theme["text"],height=44,
+                ft.Row([ft.Button(content=ft.Text("🚀 デプロイ"),bgcolor=theme["accent"],color="white",height=44,width=160,on_click=deploy),
+                    ft.Button(content=ft.Text("📄 HTMLを開く"),bgcolor=theme["surface"],color=theme["text"],height=44,
                         on_click=lambda e:webbrowser.open(f"http://localhost:8080") if site_file.exists() else None)],spacing=12),
                 ft.Container(height=8),d_result,
             ],spacing=10),bgcolor=theme["surface"],border_radius=12,padding=ft.Padding.all(24),
@@ -805,9 +805,9 @@ def main(page: ft.Page):
             indicator_color=theme["accent"],divider_color=theme["border"],
             label_padding=ft.Padding.symmetric(horizontal=16,vertical=8),
             label_text_style=ft.TextStyle(size=13,weight=ft.FontWeight.W_600),
-            tabs=[ft.Tab(label="📋 データ",content=tab_data),
-                  ft.Tab(label="⚡ ビルド",content=tab_build),
-                  ft.Tab(label="☁️ デプロイ",content=tab_deploy)],expand=True)
+            tabs=[ft.Tab(label="📋 データ",content_control=tab_data),
+                  ft.Tab(label="⚡ ビルド",content_control=tab_build),
+                  ft.Tab(label="☁️ デプロイ",content_control=tab_deploy)],expand=True)
 
         header=ft.Container(content=ft.Row([
             ft.Row([
