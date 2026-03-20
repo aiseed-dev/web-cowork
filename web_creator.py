@@ -478,22 +478,22 @@ def main(page: ft.Page):
                     size=11, color=theme["text2"], max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
                 multiple = f.get("multiple", False)
 
-                def _on_img_pick(e, ipf=img_path_field, ip=img_preview, il=img_label):
-                    if not e.files: return
+                def _handle_img_pick(files, ipf=img_path_field, ip=img_preview, il=img_label, mult=multiple):
+                    if not files: return
                     images_dir = output_dir / "images"
                     images_dir.mkdir(parents=True, exist_ok=True)
-                    if multiple:
+                    if mult:
                         paths = []
-                        for fi in e.files:
+                        for fi in files:
                             dest = images_dir / fi.name
                             shutil.copy2(fi.path, dest)
                             paths.append(f"images/{fi.name}")
                         ipf.value = ",".join(paths)
-                        ip.src = str(images_dir / e.files[0].name)
+                        ip.src = str(images_dir / files[0].name)
                         ip.visible = True
                         il.value = f"{len(paths)}枚選択済み"
                     else:
-                        fi = e.files[0]
+                        fi = files[0]
                         dest = images_dir / fi.name
                         shutil.copy2(fi.path, dest)
                         ipf.value = f"images/{fi.name}"
@@ -502,14 +502,17 @@ def main(page: ft.Page):
                         il.value = fi.name
                     page.update()
 
-                picker = ft.FilePicker(on_result=_on_img_pick)
+                picker = ft.FilePicker()
                 page.overlay.append(picker)
                 exts = ["png", "jpg", "jpeg", "gif", "webp", "svg"]
+                async def _do_pick_img(e, p=picker, m=multiple):
+                    files = await p.pick_files(
+                        dialog_title="画像を選択", allowed_extensions=exts,
+                        allow_multiple=m)
+                    _handle_img_pick(files, mult=m)
                 pick_btn = ft.IconButton(icon=ft.Icons.ADD_PHOTO_ALTERNATE,
                     icon_color=theme["accent"], icon_size=24, tooltip="画像を選択",
-                    on_click=lambda e, p=picker, m=multiple: p.pick_files(
-                        dialog_title="画像を選択", allowed_extensions=exts,
-                        allow_multiple=m))
+                    on_click=_do_pick_img)
                 def _clear_img(e, ipf=img_path_field, ip=img_preview, il=img_label):
                     ipf.value = ""; ip.visible = False; il.value = "画像を選択"; page.update()
                 clear_btn = ft.IconButton(icon=ft.Icons.CLEAR, icon_color=theme["text2"],
@@ -1077,9 +1080,9 @@ def main(page: ft.Page):
             page.overlay.append(dlg); dlg.open = True; page.update()
 
         # WordPress XMLインポート
-        def _on_wp_import(e):
-            if not e.files: return
-            fpath = e.files[0].path
+        def _handle_wp_import(files):
+            if not files: return
+            fpath = files[0].path
             try:
                 posts = import_wordpress_xml(fpath)
                 if not posts:
@@ -1099,8 +1102,14 @@ def main(page: ft.Page):
                 add_log(f"❌ インポートエラー: {ex}", "#ef4444")
             page.update()
 
-        wp_import_picker = ft.FilePicker(on_result=_on_wp_import)
+        wp_import_picker = ft.FilePicker()
         page.overlay.append(wp_import_picker)
+
+        async def _do_wp_import():
+            files = await wp_import_picker.pick_files(
+                dialog_title="WordPress XMLファイルを選択",
+                allowed_extensions=["xml"])
+            _handle_wp_import(files)
 
         tab_blog = ft.Container(content=ft.Column([
             ft.Row([
@@ -1113,10 +1122,7 @@ def main(page: ft.Page):
                     height=36, on_click=_open_blog_add_dlg),
                 ft.Button(content=ft.Text("📥 WordPress インポート"), bgcolor=theme["surface"],
                     color=theme["text"], height=36,
-                    on_click=lambda e: wp_import_picker.pick_files(
-                        dialog_title="WordPress XMLファイルを選択",
-                        allowed_extensions=["xml"],
-                        allow_multiple=False)),
+                    on_click=lambda e: page.run_task(lambda: _do_wp_import())),
             ], spacing=8),
             blog_list_ui,
         ], spacing=10, scroll=ft.ScrollMode.AUTO), expand=True, padding=ft.Padding.all(20))
@@ -1158,12 +1164,14 @@ def main(page: ft.Page):
             bgcolor="#1e1e2a", text_style=ft.TextStyle(color="#e0e0e0", size=14),
             label_style=ft.TextStyle(color="#888", size=12), border_radius=8, expand=True)
 
-        def _pick_folder(e):
-            if e.path:
-                path_field.value = e.path
-                page.update()
-        picker = ft.FilePicker(on_result=_pick_folder)
+        picker = ft.FilePicker()
         page.overlay.append(picker)
+
+        async def _pick_folder(e):
+            result = await picker.get_directory_path(dialog_title="保存先を選択")
+            if result:
+                path_field.value = result
+                page.update()
 
         def _finish(e):
             p = path_field.value.strip()
@@ -1195,7 +1203,7 @@ def main(page: ft.Page):
                     path_field,
                     ft.IconButton(icon=ft.Icons.FOLDER_OPEN, icon_color="#6c8ee0",
                                   tooltip="フォルダを選択",
-                                  on_click=lambda e: picker.get_directory_path(dialog_title="保存先を選択")),
+                                  on_click=_pick_folder),
                 ], spacing=8),
                 ft.Container(height=8),
                 ft.Text("※ あとから config.json の projects_dir で変更できます",
