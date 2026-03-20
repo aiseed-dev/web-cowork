@@ -22,8 +22,21 @@ import requests
 
 BASE_DIR = Path(__file__).parent
 TEMPLATES_DIR = BASE_DIR / "templates"
-PROJECTS_DIR = BASE_DIR / "projects"
 CONFIG_FILE = BASE_DIR / "config.json"
+
+def _resolve_projects_dir():
+    cfg = {}
+    if CONFIG_FILE.exists():
+        try: cfg = json.loads(CONFIG_FILE.read_text("utf-8"))
+        except Exception: pass
+    custom = cfg.get("projects_dir", "")
+    if custom:
+        p = Path(custom).expanduser().resolve()
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+    return BASE_DIR / "projects"
+
+PROJECTS_DIR = _resolve_projects_dir()
 
 def load_json(path, default=None):
     if path.exists(): return json.loads(path.read_text("utf-8"))
@@ -275,10 +288,10 @@ def main(page: ft.Page):
             show_start_screen(); return
         current_template["ref"] = tpl
         is_building = False
-        show_editor(proj_dir, tpl)
+        show_editor(proj_dir, tpl, initial_tab=1)
 
     # ━━━ Editor UI (dynamic from template) ━━━
-    def show_editor(proj_dir, tpl):
+    def show_editor(proj_dir, tpl, initial_tab=0):
         content_area.controls.clear()
         output_dir = proj_dir / "output"
         site_file = output_dir / "index.html"
@@ -817,7 +830,7 @@ def main(page: ft.Page):
             label_padding=ft.Padding.symmetric(horizontal=16,vertical=8),
             label_text_style=ft.TextStyle(size=13,weight=ft.FontWeight.W_600))
         tab_view=ft.TabBarView(controls=[tab_data,tab_build,tab_deploy],expand=True)
-        tabs=ft.Tabs(selected_index=0,animation_duration=200,
+        tabs=ft.Tabs(selected_index=initial_tab,animation_duration=200,
             content=ft.Column([tab_bar,tab_view],expand=True),length=3,expand=True)
 
         header=ft.Container(content=ft.Row([
@@ -836,9 +849,75 @@ def main(page: ft.Page):
         content_area.controls.append(ft.Column([header,tabs],expand=True,spacing=0))
         page.update()
 
+    # ━━━ 初回セットアップウィザード ━━━
+    def show_setup_wizard():
+        default_path = str(Path.home() / "my-websites")
+        path_field = ft.TextField(
+            label="プロジェクト保存先フォルダ", value=default_path,
+            hint_text="例: /home/user/my-websites",
+            border_color="#333", focused_border_color="#6c8ee0",
+            bgcolor="#1e1e2a", text_style=ft.TextStyle(color="#e0e0e0", size=14),
+            label_style=ft.TextStyle(color="#888", size=12), border_radius=8, expand=True)
+
+        def _pick_folder(e: ft.FilePickerResultEvent):
+            if e.path:
+                path_field.value = e.path
+                page.update()
+        picker = ft.FilePicker(on_result=_pick_folder)
+        page.overlay.append(picker)
+
+        def _finish(e):
+            p = path_field.value.strip()
+            if not p: return
+            resolved = Path(p).expanduser().resolve()
+            resolved.mkdir(parents=True, exist_ok=True)
+            nonlocal config
+            config["projects_dir"] = str(resolved)
+            save_json(CONFIG_FILE, config)
+            global PROJECTS_DIR
+            PROJECTS_DIR = resolved
+            show_start_screen()
+
+        content_area.controls.clear()
+        content_area.controls.append(ft.Container(
+            content=ft.Column([
+                ft.Container(height=60),
+                ft.Text("aiseed web creator", size=28, weight=ft.FontWeight.W_700,
+                         color="#e0e0e0", text_align=ft.TextAlign.CENTER),
+                ft.Container(height=8),
+                ft.Text("初回セットアップ", size=18, weight=ft.FontWeight.W_600,
+                         color="#e0e0e0", text_align=ft.TextAlign.CENTER),
+                ft.Container(height=16),
+                ft.Text("生成したWebサイトの保存先を選んでください。\n"
+                         "このフォルダをGitリポジトリにすれば、GitHubでサイトを管理できます。",
+                         size=13, color="#888", text_align=ft.TextAlign.CENTER),
+                ft.Container(height=24),
+                ft.Row([
+                    path_field,
+                    ft.IconButton(icon=ft.Icons.FOLDER_OPEN, icon_color="#6c8ee0",
+                                  tooltip="フォルダを選択",
+                                  on_click=lambda e: picker.get_directory_path(dialog_title="保存先を選択")),
+                ], spacing=8),
+                ft.Container(height=8),
+                ft.Text("※ あとから config.json の projects_dir で変更できます",
+                         size=11, color="#555"),
+                ft.Container(height=24),
+                ft.ElevatedButton("始める", icon=ft.Icons.ARROW_FORWARD,
+                    bgcolor="#6c8ee0", color="#fff", height=44,
+                    on_click=_finish),
+            ], horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+               width=500, spacing=0),
+            expand=True, padding=ft.Padding.all(40),
+            alignment=ft.Alignment.TOP_CENTER,
+        ))
+        page.update()
+
     # ── Start ──
     page.add(content_area)
-    show_start_screen()
+    if config.get("projects_dir"):
+        show_start_screen()
+    else:
+        show_setup_wizard()
 
 if __name__ == "__main__":
     ft.run(main)
