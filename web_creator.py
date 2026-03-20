@@ -185,7 +185,7 @@ def main(page: ft.Page):
                                 ft.Text(name, size=11, color="#888"),
                             ], spacing=2, expand=True),
                         ], spacing=10),
-                        bgcolor="#1e1e2a", border_radius=8, padding=ft.padding.all(12),
+                        bgcolor="#1e1e2a", border_radius=8, padding=ft.Padding.all(12),
                         border=ft.Border.all(1, "#333"), on_click=_open, ink=True,
                     ))
 
@@ -202,7 +202,7 @@ def main(page: ft.Page):
                 *([ ft.Text("既存プロジェクト", size=13, color="#888"),
                     *existing ] if existing else []),
             ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, scroll=ft.ScrollMode.AUTO),
-            expand=True, padding=ft.padding.all(40),
+            expand=True, padding=ft.Padding.all(40),
         ))
         page.update()
 
@@ -285,13 +285,13 @@ def main(page: ft.Page):
                 label_style=ft.TextStyle(color=theme["text2"], size=12),
                 text_style=ft.TextStyle(color=theme["text"], size=13),
                 bgcolor=theme["surface"], border_radius=8,
-                content_padding=ft.Padding(horizontal=12, vertical=10), expand=expand)
+                content_padding=ft.Padding.symmetric(horizontal=12, vertical=10), expand=expand)
 
         def _sec(title, controls):
             return ft.Container(content=ft.Column([
                 ft.Text(title, size=13, weight=ft.FontWeight.W_700, color=theme["accent"]),
                 ft.Divider(height=1, color=theme["border"]), *controls
-            ], spacing=10), padding=ft.Padding(bottom=16))
+            ], spacing=10), padding=ft.Padding.only(bottom=16))
 
         # ── Dynamic form generation ──
         field_refs = {}  # section_id -> {key: widget}
@@ -339,11 +339,11 @@ def main(page: ft.Page):
                     label_style=ft.TextStyle(color=theme["text2"], size=12),
                     text_style=ft.TextStyle(color=theme["text"], size=13, font_family="monospace"),
                     bgcolor=theme["surface"], border_radius=8,
-                    content_padding=ft.Padding(horizontal=12, vertical=10), expand=expand)
+                    content_padding=ft.Padding.symmetric(horizontal=12, vertical=10), expand=expand)
                 md_preview = ft.Markdown(value="", selectable=True,
                     extension_set=ft.MarkdownExtensionSet.GITHUB_WEB, expand=expand)
                 md_container = ft.Container(content=md_preview, bgcolor=theme["surface"],
-                    border_radius=8, padding=ft.padding.all(12), border=ft.Border.all(1, theme["border"]),
+                    border_radius=8, padding=ft.Padding.all(12), border=ft.Border.all(1, theme["border"]),
                     visible=False, expand=expand)
                 def _toggle_preview(e, tf=tf, md_preview=md_preview, mc=md_container):
                     mc.visible = not mc.visible
@@ -426,7 +426,7 @@ def main(page: ft.Page):
                                 ft.IconButton(icon=ft.Icons.EDIT_OUTLINED, icon_color=theme["text2"], icon_size=16, on_click=_edit),
                                 ft.IconButton(icon=ft.Icons.DELETE_OUTLINE, icon_color=theme["text2"], icon_size=16, on_click=_del),
                             ], spacing=0)]),
-                            bgcolor=theme["surface"], border_radius=8, padding=ft.padding.all(10),
+                            bgcolor=theme["surface"], border_radius=8, padding=ft.Padding.all(10),
                             border=ft.Border.all(1, theme["border"])))
 
                 _rebuild_list()
@@ -506,7 +506,7 @@ def main(page: ft.Page):
                         ],expand=True,spacing=2),
                         ft.IconButton(icon=ft.Icons.DELETE_OUTLINE,icon_color=theme["text2"],icon_size=16,on_click=_del_pg),
                     ],spacing=8),bgcolor=theme["surface"],border_radius=8,
-                    padding=ft.Padding(horizontal=12,vertical=8),border=ft.Border.all(1,theme["border"])))
+                    padding=ft.Padding.symmetric(horizontal=12,vertical=8),border=ft.Border.all(1,theme["border"])))
         _rebuild_pages()
 
         pg_fn=_field("ファイル名",hint="例: gallery.html"); pg_title=_field("タイトル"); pg_desc=_field("内容の説明")
@@ -591,7 +591,7 @@ def main(page: ft.Page):
                                         max_lines=1,overflow=ft.TextOverflow.ELLIPSIS),
                                     ft.Text(tags[:40] if tags else desc[:40],size=10,color=theme["text2"],
                                         max_lines=1,overflow=ft.TextOverflow.ELLIPSIS),
-                                ],spacing=2),padding=ft.Padding(horizontal=8,vertical=6)),
+                                ],spacing=2),padding=ft.Padding.symmetric(horizontal=8,vertical=6)),
                             ],spacing=0),
                             width=210,border_radius=8,bgcolor=theme["surface"],
                             border=ft.Border.all(1,theme["border"]),
@@ -644,8 +644,8 @@ def main(page: ft.Page):
             _sec("サイトデザイン",[ft.Row([s_style,s_color],spacing=12),s_extra]),
             ft.Container(content=ft.ElevatedButton(content=ft.Text("💾 保存"),
                 bgcolor=theme["accent"],color="white",width=200,height=44,on_click=save_data),
-                alignment=ft.Alignment.CENTER,padding=ft.Padding(vertical=16)),
-        ],spacing=6,scroll=ft.ScrollMode.AUTO),expand=True,padding=ft.padding.all(20))
+                alignment=ft.Alignment.CENTER,padding=ft.Padding.symmetric(vertical=16)),
+        ],spacing=6,scroll=ft.ScrollMode.AUTO),expand=True,padding=ft.Padding.all(20))
 
         # ── Build Tab ──
         chat_input=ft.TextField(hint_text="修正指示を入力...",border_color=theme["border"],
@@ -731,12 +731,12 @@ def main(page: ft.Page):
                 ft.ElevatedButton(content=ft.Text("⚡ 生成"),bgcolor=theme["accent"],color="white",height=38,on_click=start_build),
                 ft.ElevatedButton(content=ft.Text("🔄 自動ビルド"),bgcolor=theme["green"],color="white",height=38,on_click=auto_build),
                 ft.ElevatedButton(content=ft.Text("👁 プレビュー"),bgcolor=theme["surface"],color=theme["text"],height=38,on_click=preview),
-            ],spacing=8),padding=ft.Padding(bottom=8)),
+            ],spacing=8),padding=ft.Padding.only(bottom=8)),
             build_prog,
             ft.Container(content=log_list,bgcolor=theme["surface"],border_radius=8,
-                border=ft.Border.all(1,theme["border"]),padding=ft.padding.all(12),expand=True),
+                border=ft.Border.all(1,theme["border"]),padding=ft.Padding.all(12),expand=True),
             ft.Row([chat_input,ft.IconButton(icon=ft.Icons.SEND,icon_color=theme["accent"],on_click=send_msg)],spacing=8),
-        ],spacing=8),expand=True,padding=ft.padding.all(20))
+        ],spacing=8),expand=True,padding=ft.Padding.all(20))
 
         # ── Deploy Tab ──
         proj_config=load_json(proj_dir/"config.json",{})
@@ -747,7 +747,7 @@ def main(page: ft.Page):
             focused_border_color=theme["accent"],bgcolor=theme["surface"],
             text_style=ft.TextStyle(color=theme["text"],size=13),
             label_style=ft.TextStyle(color=theme["text2"],size=12),border_radius=8,
-            content_padding=ft.Padding(horizontal=12,vertical=10))
+            content_padding=ft.Padding.symmetric(horizontal=12,vertical=10))
         d_result=ft.Text("",size=13,selectable=True)
 
         def deploy(e):
@@ -795,15 +795,15 @@ def main(page: ft.Page):
                     ft.ElevatedButton(content=ft.Text("📄 HTMLを開く"),bgcolor=theme["surface"],color=theme["text"],height=44,
                         on_click=lambda e:webbrowser.open(f"http://localhost:8080") if site_file.exists() else None)],spacing=12),
                 ft.Container(height=8),d_result,
-            ],spacing=10),bgcolor=theme["surface"],border_radius=12,padding=ft.padding.all(24),
+            ],spacing=10),bgcolor=theme["surface"],border_radius=12,padding=ft.Padding.all(24),
                 border=ft.Border.all(1,theme["border"]),width=520),
-        ],horizontal_alignment=ft.CrossAxisAlignment.CENTER,scroll=ft.ScrollMode.AUTO),expand=True,padding=ft.padding.all(20))
+        ],horizontal_alignment=ft.CrossAxisAlignment.CENTER,scroll=ft.ScrollMode.AUTO),expand=True,padding=ft.Padding.all(20))
 
         # ── Tabs ──
         tabs=ft.Tabs(selected_index=0,animation_duration=200,
             label_color=theme["accent"],unselected_label_color=theme["text2"],
             indicator_color=theme["accent"],divider_color=theme["border"],
-            label_padding=ft.Padding(horizontal=16,vertical=8),
+            label_padding=ft.Padding.symmetric(horizontal=16,vertical=8),
             label_text_style=ft.TextStyle(size=13,weight=ft.FontWeight.W_600),
             tabs=[ft.Tab(label="📋 データ",content=tab_data),
                   ft.Tab(label="⚡ ビルド",content=tab_build),
@@ -818,7 +818,7 @@ def main(page: ft.Page):
             ],spacing=10),
             ft.TextButton(content=ft.Text("← プロジェクト一覧"),on_click=lambda e:show_start_screen()),
         ],alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-        bgcolor=theme["mid"],padding=ft.Padding(horizontal=20,vertical=12),
+        bgcolor=theme["mid"],padding=ft.Padding.symmetric(horizontal=20,vertical=12),
         border=ft.border.only(bottom=ft.BorderSide(1,theme["border"])))
 
         content_area.controls.clear()
