@@ -1209,7 +1209,7 @@ def main(page: ft.Page):
                 ft.Text("※ あとから config.json の projects_dir で変更できます",
                          size=11, color="#555"),
                 ft.Container(height=24),
-                ft.ElevatedButton("始める", icon=ft.Icons.ARROW_FORWARD,
+                ft.Button("始める", icon=ft.Icons.ARROW_FORWARD,
                     bgcolor="#6c8ee0", color="#fff", height=44,
                     on_click=_finish),
             ], horizontal_alignment=ft.CrossAxisAlignment.CENTER,
