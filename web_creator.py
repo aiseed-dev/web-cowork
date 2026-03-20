@@ -262,12 +262,21 @@ def main(page: ft.Page):
     log_list = ft.ListView(expand=True, spacing=2, auto_scroll=True)
     content_area = ft.Column(expand=True)
 
+    # デフォルトテンプレート構造（テンプレートなしプロジェクト用）
+    DEFAULT_TPL = {
+        "template_id": "_default", "template_name": "カスタム",
+        "icon": "🌐",
+        "theme": {"dark":"#141418","mid":"#1e1e2a","accent":"#6c8ee0","green":"#4a9",
+                  "text":"#e0e0e0","text2":"#888","surface":"#1e1e2a","border":"#333"},
+        "data_sections": [], "default_data": {},
+        "default_pages": [{"filename": "index.html", "title": "トップ", "description": "メインページ"}],
+        "site_styles": [], "color_themes": [], "system_prompt_context": "",
+    }
+
     def C(key):
         t = current_template["ref"]
         if t and "theme" in t: return t["theme"].get(key, "#888")
-        defaults = {"dark":"#141418","mid":"#1e1e2a","accent":"#6c8ee0","green":"#4a9","text":"#e0e0e0",
-                    "text2":"#888","surface":"#1e1e2a","border":"#333"}
-        return defaults.get(key, "#888")
+        return DEFAULT_TPL["theme"].get(key, "#888")
 
     def add_log(text, color=None):
         log_list.controls.append(ft.Text(f"[{datetime.now():%H:%M:%S}] {text}", size=12,
@@ -280,9 +289,9 @@ def main(page: ft.Page):
 
         # 新規プロジェクト作成フォーム
         proj_name = ft.TextField(label="プロジェクト名", hint_text="例: my-cafe-site",
-            border_color="#333", focused_border_color="#6c8ee0",
-            bgcolor="#1e1e2a", text_style=ft.TextStyle(color="#e0e0e0", size=14),
-            label_style=ft.TextStyle(color="#888", size=12), border_radius=8, expand=True)
+            border_color=C("border"), focused_border_color=C("accent"),
+            bgcolor=C("surface"), text_style=ft.TextStyle(color=C("text"), size=14),
+            label_style=ft.TextStyle(color=C("text2"), size=12), border_radius=8, expand=True)
 
         def _create(e):
             name = proj_name.value.strip().replace(" ", "-").lower()
@@ -290,7 +299,7 @@ def main(page: ft.Page):
             proj_dir = PROJECTS_DIR / name
             proj_dir.mkdir(parents=True, exist_ok=True)
             (proj_dir / "output").mkdir(exist_ok=True)
-            d = {"pages": [{"filename": "index.html", "title": "トップ", "description": "メインページ"}],
+            d = {"pages": list(DEFAULT_TPL["default_pages"]),
                  "site": {"style": "", "color_theme": "", "extra_request": ""}}
             save_json(proj_dir / "site_data.json", d)
             load_project(proj_dir)
@@ -306,30 +315,30 @@ def main(page: ft.Page):
                         load_project(path)
                     existing.append(ft.Container(
                         content=ft.Row([
-                            ft.Icon(ft.Icons.FOLDER_OUTLINED, color="#6c8ee0", size=20),
-                            ft.Text(d.name, size=14, weight=ft.FontWeight.W_600, color="#e0e0e0", expand=True),
+                            ft.Icon(ft.Icons.FOLDER_OUTLINED, color=C("accent"), size=20),
+                            ft.Text(d.name, size=14, weight=ft.FontWeight.W_600, color=C("text"), expand=True),
                         ], spacing=10),
-                        bgcolor="#1e1e2a", border_radius=8, padding=ft.Padding.all(14),
-                        border=ft.Border.all(1, "#333"), on_click=_open, ink=True,
+                        bgcolor=C("surface"), border_radius=8, padding=ft.Padding.all(14),
+                        border=ft.Border.all(1, C("border")), on_click=_open, ink=True,
                     ))
 
         content_area.controls.append(ft.Container(
             content=ft.Column([
                 ft.Container(height=40),
-                ft.Text("aiseed web creator", size=28, weight=ft.FontWeight.W_700, color="#e0e0e0",
+                ft.Text("aiseed web creator", size=28, weight=ft.FontWeight.W_700, color=C("text"),
                          text_align=ft.TextAlign.CENTER),
                 ft.Container(height=32),
                 # 新規作成
-                ft.Text("新規プロジェクト", size=14, weight=ft.FontWeight.W_600, color="#e0e0e0"),
+                ft.Text("新規プロジェクト", size=14, weight=ft.FontWeight.W_600, color=C("text")),
                 ft.Container(height=8),
                 ft.Row([
                     proj_name,
-                    ft.Button(content=ft.Text("作成"), bgcolor="#6c8ee0",
+                    ft.Button(content=ft.Text("作成"), bgcolor=C("accent"),
                         color="white", height=44, on_click=_create),
                 ], spacing=8),
                 ft.Container(height=32),
                 # 既存プロジェクト
-                *([ ft.Text("既存プロジェクト", size=14, weight=ft.FontWeight.W_600, color="#e0e0e0"),
+                *([ ft.Text("既存プロジェクト", size=14, weight=ft.FontWeight.W_600, color=C("text")),
                     ft.Container(height=8),
                     *existing ] if existing else []),
             ], horizontal_alignment=ft.CrossAxisAlignment.CENTER,
@@ -338,16 +347,6 @@ def main(page: ft.Page):
             alignment=ft.Alignment.TOP_CENTER,
         ))
         page.update()
-
-    # デフォルトテンプレート構造（テンプレートなしプロジェクト用）
-    DEFAULT_TPL = {
-        "template_id": "_default", "template_name": "カスタム",
-        "icon": "🌐",
-        "theme": {"dark":"#141418","mid":"#1e1e2a","accent":"#6c8ee0","green":"#4a9",
-                  "text":"#e0e0e0","text2":"#888","surface":"#1e1e2a","border":"#333"},
-        "data_sections": [], "default_data": {}, "default_pages": [],
-        "site_styles": [], "color_themes": [], "system_prompt_context": "",
-    }
 
     def load_project(proj_dir):
         nonlocal data, is_building
