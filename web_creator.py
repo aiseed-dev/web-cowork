@@ -71,7 +71,9 @@ def create_tools(project_dir):
                                   tools=[get_site_data, get_deploy_config, save_deploy_config, log_action])
 
 def build_system_prompt(output_dir, pages, context, wp_theme_ref=None):
-    page_list = "".join(f"  - {p['filename']:20s} … {p['title']}（{p['description']}）\n" for p in pages)
+    if not pages:
+        pages = [{"filename": "index.html", "title": "トップページ", "description": "メインページ"}]
+    page_list = "".join(f"  - {p.get('filename','index.html'):20s} … {p.get('title','無題')}（{p.get('description','')}）\n" for p in pages)
 
     wp_ref_section = ""
     if wp_theme_ref and wp_theme_ref.get("name"):
@@ -103,6 +105,10 @@ pure HTML/CSS/JS でオリジナルのサイトを生成してください。テ
 {page_list}
 ユーザーが定義したページ構成に従ってください。
 {wp_ref_section}
+## データ不足時の対応
+- データが空欄・未入力の項目がある場合は、テンプレートに合った自然なプレースホルダーテキストを使用してサイトを生成してください。
+- データが不足していてもビルドを中断せず、必ずファイルを出力してください。
+
 ## 複数ページ共通ルール
 1. 全ページで共通のヘッダー（ナビゲーション）とフッターを持つ
 2. ナビは相対パスリンク（./about.html 等）
@@ -694,8 +700,10 @@ def main(page: ft.Page):
 
         def _build_prompt():
             pages=data.get("pages",[])
-            pl=", ".join(f"{p['filename']}({p['title']})" for p in pages)
-            return f"サイトを複数ページで作成。\n1.get_site_dataでデータ取得（pages配列あり）\n2.css/style.css→Write\n3.以下をWrite: {pl}\n4.全ページ共通ナビ\n5.log_action\n生成後ページ構成を報告。"
+            if not pages:
+                pages=[{"filename":"index.html","title":"トップページ","description":"メインページ"}]
+            pl=", ".join(f"{p.get('filename','index.html')}({p.get('title','無題')})" for p in pages)
+            return f"サイトを複数ページで作成。\n1.get_site_dataでデータ取得（pages配列あり）\n2.css/style.css→Write\n3.以下をWrite: {pl}\n4.全ページ共通ナビ\n5.log_action\nデータが空欄の項目はプレースホルダーテキストで補完してください。\n生成後ページ構成を報告。"
 
         def start_build(e):
             nonlocal is_building
