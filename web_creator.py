@@ -17,6 +17,69 @@ from typing import Any
 import flet as ft
 import requests
 
+# ── 画像最適化 ──
+def optimize_image(src_path: Path, dest_dir: Path, max_width=1600, quality=82):
+    """画像をWebP変換+リサイズ。Pillow未インストール時はそのままコピー。
+    Returns: 保存先の相対パス (images/xxx.webp or images/xxx.jpg)"""
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        from PIL import Image
+        img = Image.open(src_path)
+        if src_path.suffix.lower() == ".svg":
+            dest = dest_dir / src_path.name
+            shutil.copy2(src_path, dest)
+            return f"images/{src_path.name}"
+        if img.mode in ("RGBA", "P"):
+            img = img.convert("RGBA")
+            fmt, ext = "WEBP", ".webp"
+        else:
+            img = img.convert("RGB")
+            fmt, ext = "WEBP", ".webp"
+        if img.width > max_width:
+            ratio = max_width / img.width
+            img = img.resize((max_width, int(img.height * ratio)), Image.LANCZOS)
+        stem = src_path.stem
+        dest = dest_dir / f"{stem}{ext}"
+        n = 1
+        while dest.exists():
+            dest = dest_dir / f"{stem}_{n}{ext}"
+            n += 1
+        img.save(dest, fmt, quality=quality)
+        # サムネイル生成
+        thumb = img.copy()
+        thumb.thumbnail((400, 400), Image.LANCZOS)
+        thumb_dir = dest_dir / "thumbs"
+        thumb_dir.mkdir(exist_ok=True)
+        thumb.save(thumb_dir / dest.name, fmt, quality=70)
+        return f"images/{dest.name}"
+    except ImportError:
+        dest = dest_dir / src_path.name
+        shutil.copy2(src_path, dest)
+        return f"images/{src_path.name}"
+
+# ── サイトマップ生成 ──
+def generate_sitemap(output_dir: Path, site_url: str, pages: list, blog_posts: list):
+    """sitemap.xml と robots.txt を output_dir に生成"""
+    if not site_url:
+        return
+    site_url = site_url.rstrip("/")
+    now = datetime.now().strftime("%Y-%m-%d")
+    urls = []
+    for p in pages:
+        fn = p.get("filename", "index.html")
+        loc = f"{site_url}/{fn}" if fn != "index.html" else site_url + "/"
+        urls.append(f'  <url><loc>{loc}</loc><lastmod>{now}</lastmod><priority>{"1.0" if fn=="index.html" else "0.8"}</priority></url>')
+    for post in blog_posts:
+        if post.get("status") != "publish":
+            continue
+        slug = post.get("slug", "")
+        if slug:
+            urls.append(f'  <url><loc>{site_url}/blog/{slug}.html</loc><lastmod>{post.get("date", now)}</lastmod><priority>0.6</priority></url>')
+    sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(urls) + "\n</urlset>\n"
+    (output_dir / "sitemap.xml").write_text(sitemap, "utf-8")
+    robots = f"User-agent: *\nAllow: /\nSitemap: {site_url}/sitemap.xml\n"
+    (output_dir / "robots.txt").write_text(robots, "utf-8")
+
 BASE_DIR = Path(__file__).parent
 TEMPLATES_DIR = BASE_DIR / "templates"
 CONFIG_FILE = BASE_DIR / "config.json"
@@ -184,7 +247,7 @@ site_dataの「blog」配列に{len(published)}件のブログ記事がありま
 6. ナビゲーションに「ブログ」リンクを含める
 """
 
-def build_system_prompt(output_dir, pages, context, wp_theme_ref=None, blog_posts=None):
+def build_system_prompt(output_dir, pages, context, wp_theme_ref=None, blog_posts=None, site_url=""):
     if not pages:
         pages = [{"filename": "index.html", "title": "トップページ", "description": "メインページ"}]
     page_list = "".join(f"  - {p.get('filename','index.html'):20s} … {p.get('title','無題')}（{p.get('description','')}）\n" for p in pages)
@@ -235,9 +298,10 @@ pure HTML/CSS/JS でオリジナルのサイトを生成してください。テ
 1. 全ページで共通のヘッダー（ナビゲーション）とフッターを持つ
 2. ナビは相対パスリンク（./about.html 等）
 3. 共通CSSは css/style.css に分離。ページ固有は <style> タグ
-4. 全ページに OGPタグ、meta description
+4. 全ページに OGPタグ、meta description{f' (og:url は {site_url} をベースに設定)' if site_url else ''}
 5. レスポンシブ・モバイルファースト
 6. セマンティックHTML5、日本語
+7. sitemap.xml と robots.txt はシステムが自動生成するのでClaudeは生成しない
 
 日本語で応答してください。"""
 
@@ -447,25 +511,22 @@ def main(page: ft.Page):
                 def _handle_img_pick(files, ipf=img_path_field, ip=img_preview, il=img_label, mult=multiple):
                     if not files: return
                     images_dir = output_dir / "images"
-                    images_dir.mkdir(parents=True, exist_ok=True)
                     if mult:
                         paths = []
                         for fi in files:
-                            dest = images_dir / fi.name
-                            shutil.copy2(fi.path, dest)
-                            paths.append(f"images/{fi.name}")
+                            rel = optimize_image(Path(fi.path), images_dir)
+                            paths.append(rel)
                         ipf.value = ",".join(paths)
-                        ip.src = str(images_dir / files[0].name)
+                        ip.src = str(output_dir / paths[0])
                         ip.visible = True
                         il.value = f"{len(paths)}枚選択済み"
                     else:
                         fi = files[0]
-                        dest = images_dir / fi.name
-                        shutil.copy2(fi.path, dest)
-                        ipf.value = f"images/{fi.name}"
-                        ip.src = str(dest)
+                        rel = optimize_image(Path(fi.path), images_dir)
+                        ipf.value = rel
+                        ip.src = str(output_dir / rel)
                         ip.visible = True
-                        il.value = fi.name
+                        il.value = os.path.basename(rel)
                     page.update()
 
                 picker = ft.FilePicker()
@@ -688,6 +749,7 @@ def main(page: ft.Page):
 
         # ── Site settings ──
         st = data.get("site",{})
+        s_url=_field("サイトURL",st.get("url",""),"例: https://example.com（サイトマップ・OGP生成に使用）",expand=True)
         s_style=ft.Dropdown(label="デザイン",value=st.get("style",""),
             options=[ft.dropdown.Option(s) for s in tpl.get("site_styles",["デフォルト"])],
             border_color=theme["border"],bgcolor=theme["surface"],text_style=ft.TextStyle(color=theme["text"],size=13),
@@ -781,7 +843,7 @@ def main(page: ft.Page):
                 for k, w in refs.items():
                     sec_data[k] = _get_widget_value(w)
                 data[sid] = sec_data
-            data["site"] = {"style":s_style.value,"color_theme":s_color.value,"extra_request":s_extra.value}
+            data["site"] = {"url":s_url.value.strip(),"style":s_style.value,"color_theme":s_color.value,"extra_request":s_extra.value}
             save_json(proj_dir / "site_data.json", data)
             add_log("✅ 保存しました", theme["green"])
             sb = ft.SnackBar(content=ft.Text("保存しました"), bgcolor=theme["green"])
@@ -804,7 +866,7 @@ def main(page: ft.Page):
                     ft.TextButton(content=ft.Text("クリア",size=11),on_click=_clear_wp_theme),
                 ],spacing=4),
                 wp_results]),
-            _sec("サイトデザイン",[ft.Row([s_style,s_color],spacing=12),s_extra]),
+            _sec("サイト設定",[s_url,ft.Row([s_style,s_color],spacing=12),s_extra]),
             ft.Container(content=ft.Button(content=ft.Text("💾 保存"),
                 bgcolor=theme["accent"],color="white",width=200,height=44,on_click=save_data),
                 alignment=ft.Alignment.CENTER,padding=ft.Padding.symmetric(vertical=16)),
@@ -826,7 +888,7 @@ def main(page: ft.Page):
                     srv=create_tools(proj_dir)
                     sys_prompt=build_system_prompt(str(output_dir.resolve()),data.get("pages",[]),
                         tpl.get("system_prompt_context",""), data.get("wp_theme_ref"),
-                        data.get("blog",[]))
+                        data.get("blog",[]), data.get("site",{}).get("url",""))
                     opts=ClaudeAgentOptions(system_prompt=sys_prompt,
                         allowed_tools=["Read","Write","Edit","Bash",
                             "mcp__aiseed__get_site_data","mcp__aiseed__get_deploy_config",
@@ -851,6 +913,11 @@ def main(page: ft.Page):
                                 if msg.num_turns: p.append(f"{msg.num_turns}ターン")
                                 if p: add_log(f"📊 {' / '.join(p)}",theme["text2"])
                     add_log("✅ 完了",theme["green"])
+                    # サイトマップ自動生成
+                    site_url=data.get("site",{}).get("url","")
+                    if site_url:
+                        generate_sitemap(output_dir,site_url,data.get("pages",[]),data.get("blog",[]))
+                        add_log("📋 sitemap.xml / robots.txt 生成",theme["text2"])
                 except ImportError: add_log("❌ claude-agent-sdk未インストール","#ef4444")
                 except Exception as ex: add_log(f"❌ {ex}","#ef4444")
                 finally: is_building=False; build_prog.visible=False; page.update()
