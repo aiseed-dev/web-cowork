@@ -288,10 +288,10 @@ def main(page: ft.Page):
             show_start_screen(); return
         current_template["ref"] = tpl
         is_building = False
-        show_editor(proj_dir, tpl)
+        show_editor(proj_dir, tpl, initial_tab=1)
 
     # ━━━ Editor UI (dynamic from template) ━━━
-    def show_editor(proj_dir, tpl):
+    def show_editor(proj_dir, tpl, initial_tab=0):
         content_area.controls.clear()
         output_dir = proj_dir / "output"
         site_file = output_dir / "index.html"
@@ -830,7 +830,7 @@ def main(page: ft.Page):
             label_padding=ft.Padding.symmetric(horizontal=16,vertical=8),
             label_text_style=ft.TextStyle(size=13,weight=ft.FontWeight.W_600))
         tab_view=ft.TabBarView(controls=[tab_data,tab_build,tab_deploy],expand=True)
-        tabs=ft.Tabs(selected_index=0,animation_duration=200,
+        tabs=ft.Tabs(selected_index=initial_tab,animation_duration=200,
             content=ft.Column([tab_bar,tab_view],expand=True),length=3,expand=True)
 
         header=ft.Container(content=ft.Row([
