@@ -253,27 +253,45 @@ def build_system_prompt(output_dir, pages, context, wp_theme_ref=None, blog_post
     page_list = "".join(f"  - {p.get('filename','index.html'):20s} … {p.get('title','無題')}（{p.get('description','')}）\n" for p in pages)
 
     # ── SEO / GA section ──
-    seo_section = ""
-    if seo_data and any(seo_data.get(k) for k in ["ga_id","gtm_id","meta_description","meta_keywords","og_image","favicon","structured_data_type","noindex_pages"]):
-        seo_parts = ["## SEO・アクセス解析（site_dataの seo セクション参照）"]
-        if seo_data.get("ga_id"):
-            seo_parts.append(f"- Google Analytics: 全ページの <head> 内に gtag.js を埋め込み。測定ID: {seo_data['ga_id']}")
-        if seo_data.get("gtm_id"):
-            seo_parts.append(f"- Google Tag Manager: 全ページの <head> と <body> 直後に GTM スニペット。ID: {seo_data['gtm_id']}")
-        if seo_data.get("meta_description"):
-            seo_parts.append(f"- サイト共通 meta description: \"{seo_data['meta_description']}\"（各ページでより具体的に上書き可）")
-        if seo_data.get("meta_keywords"):
-            seo_parts.append(f"- meta keywords: \"{seo_data['meta_keywords']}\"")
-        if seo_data.get("og_image"):
-            seo_parts.append(f"- OGP デフォルト画像: {seo_data['og_image']}（og:image に設定）")
-        if seo_data.get("favicon"):
-            seo_parts.append(f"- ファビコン: <link rel=\"icon\" href=\"{seo_data['favicon']}\"> を全ページに追加")
-        sd_type = seo_data.get("structured_data_type","")
+    seo = seo_data or {}
+    has_user_seo = any(seo.get(k) for k in ["ga_id","gtm_id","meta_description","meta_keywords","og_image","favicon","structured_data_type","noindex_pages"])
+    seo_parts = ["## SEO・アクセス解析"]
+    if has_user_seo:
+        seo_parts.append("以下はユーザーが設定した SEO 情報です。")
+        if seo.get("ga_id"):
+            seo_parts.append(f"- Google Analytics: 全ページの <head> 内に gtag.js を埋め込み。測定ID: {seo['ga_id']}")
+        if seo.get("gtm_id"):
+            seo_parts.append(f"- Google Tag Manager: 全ページの <head> と <body> 直後に GTM スニペット。ID: {seo['gtm_id']}")
+        if seo.get("meta_description"):
+            seo_parts.append(f"- サイト共通 meta description: \"{seo['meta_description']}\"（各ページでより具体的に上書き可）")
+        if seo.get("meta_keywords"):
+            seo_parts.append(f"- meta keywords: \"{seo['meta_keywords']}\"")
+        if seo.get("og_image"):
+            seo_parts.append(f"- OGP デフォルト画像: {seo['og_image']}（og:image に設定）")
+        if seo.get("favicon"):
+            seo_parts.append(f"- ファビコン: <link rel=\"icon\" href=\"{seo['favicon']}\"> を全ページに追加")
+        sd_type = seo.get("structured_data_type","")
         if sd_type and sd_type != "なし":
             seo_parts.append(f"- 構造化データ: JSON-LD で schema.org/{sd_type} をトップページに埋め込み（site_dataの情報を使用）")
-        if seo_data.get("noindex_pages"):
-            seo_parts.append(f"- noindex 対象ページ: {seo_data['noindex_pages']}（該当ページに <meta name=\"robots\" content=\"noindex,nofollow\"> を追加）")
-        seo_section = "\n".join(seo_parts)
+        if seo.get("noindex_pages"):
+            seo_parts.append(f"- noindex 対象ページ: {seo['noindex_pages']}（該当ページに <meta name=\"robots\" content=\"noindex,nofollow\"> を追加）")
+    # ユーザー入力の有無に関わらず、自動SEOベストプラクティスを常に適用
+    seo_parts.append("")
+    seo_parts.append("### 自動SEO最適化（常に適用）")
+    seo_parts.append("ユーザーが SEO 設定を入力していなくても、以下を自動で適用してください：")
+    seo_parts.append("- 各ページに固有の <title> タグ（「ページ名 | サイト名」形式）")
+    seo_parts.append("- 各ページに固有の meta description（site_data の内容から自動生成。120文字程度）")
+    seo_parts.append("- 全ページに <html lang=\"ja\"> を設定")
+    seo_parts.append("- 全ページに <meta charset=\"UTF-8\"> と viewport メタタグ")
+    seo_parts.append("- 見出しタグの適切な階層構造（h1 は各ページ1つ、h2→h3 の順序）")
+    seo_parts.append("- 全 img タグに意味のある alt 属性（装飾画像は alt=\"\"）")
+    seo_parts.append("- 全 a タグに適切なリンクテキスト（「こちら」ではなく具体的な文言）")
+    seo_parts.append("- canonical タグ（サイトURLが設定されている場合）")
+    if not seo.get("structured_data_type") or seo.get("structured_data_type") == "":
+        seo_parts.append("- JSON-LD 構造化データを site_data の内容から自動推測して埋め込み（Organization / LocalBusiness 等）")
+    if not seo.get("ga_id"):
+        seo_parts.append("- GA 測定ID 未設定のため gtag.js は埋め込まない。ただし <!-- Google Analytics --> コメントを <head> 内に残し、後から追加しやすくする")
+    seo_section = "\n".join(seo_parts)
 
     wp_ref_section = ""
     if wp_theme_ref and wp_theme_ref.get("name"):
