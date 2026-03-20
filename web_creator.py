@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
 """
-aiseed web creator — テンプレート駆動型ホームページ生成ツール
-
-テンプレートJSONからUI/プロンプトを動的生成。
-農園、クライミング、その他あらゆるサイトに対応。
+aiseed web creator — ホームページ生成ツール
 
 依存: Python のみ（Flet + claude-agent-sdk + requests）
 認証: Claude Pro/Max（claude login）
 Node.js 不要。ANTHROPIC_API_KEY 不要。
 
 Usage:
-    python aiseed_creator.py
+    python web_creator.py
 """
 
 import asyncio, json, os, shutil, threading, webbrowser, xml.etree.ElementTree as ET, re, html as html_mod
@@ -277,46 +274,42 @@ def main(page: ft.Page):
             color=color or C("text2"), selectable=True))
         page.update()
 
-    # ━━━ Template selector (start screen) ━━━
+    # ━━━ Start screen ━━━
     def show_start_screen():
         content_area.controls.clear()
-        tpls = list_templates()
-        cards = []
-        for t in tpls:
-            tid = t["id"]
-            def _select(e, tid=tid, tpath=t["path"]):
-                load_template(tpath)
-            cards.append(ft.Container(
-                content=ft.Column([
-                    ft.Text(t["icon"], size=36),
-                    ft.Text(t["name"], size=16, weight=ft.FontWeight.W_600, color="#e0e0e0"),
-                    ft.Text(t["id"], size=11, color="#888"),
-                ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=6),
-                width=200, height=140, border_radius=12, bgcolor="#1e1e2a",
-                border=ft.Border.all(1, "#333"),
-                alignment=ft.Alignment.CENTER,
-                on_click=_select, ink=True,
-            ))
+
+        # 新規プロジェクト作成フォーム
+        proj_name = ft.TextField(label="プロジェクト名", hint_text="例: my-cafe-site",
+            border_color="#333", focused_border_color="#6c8ee0",
+            bgcolor="#1e1e2a", text_style=ft.TextStyle(color="#e0e0e0", size=14),
+            label_style=ft.TextStyle(color="#888", size=12), border_radius=8, expand=True)
+
+        def _create(e):
+            name = proj_name.value.strip().replace(" ", "-").lower()
+            if not name: return
+            proj_dir = PROJECTS_DIR / name
+            proj_dir.mkdir(parents=True, exist_ok=True)
+            (proj_dir / "output").mkdir(exist_ok=True)
+            d = {"pages": [{"filename": "index.html", "title": "トップ", "description": "メインページ"}],
+                 "site": {"style": "", "color_theme": "", "extra_request": ""}}
+            save_json(proj_dir / "site_data.json", d)
+            load_project(proj_dir)
 
         # 既存プロジェクト
         existing = []
         if PROJECTS_DIR.exists():
             for d in sorted(PROJECTS_DIR.iterdir()):
+                if not d.is_dir(): continue
                 df = d / "site_data.json"
                 if df.exists():
-                    sd = load_json(df)
-                    name = sd.get("_template_name", d.name)
                     def _open(e, path=d):
                         load_project(path)
                     existing.append(ft.Container(
                         content=ft.Row([
-                            ft.Text("📂", size=16),
-                            ft.Column([
-                                ft.Text(d.name, size=13, weight=ft.FontWeight.W_600, color="#e0e0e0"),
-                                ft.Text(name, size=11, color="#888"),
-                            ], spacing=2, expand=True),
+                            ft.Icon(ft.Icons.FOLDER_OUTLINED, color="#6c8ee0", size=20),
+                            ft.Text(d.name, size=14, weight=ft.FontWeight.W_600, color="#e0e0e0", expand=True),
                         ], spacing=10),
-                        bgcolor="#1e1e2a", border_radius=8, padding=ft.Padding.all(12),
+                        bgcolor="#1e1e2a", border_radius=8, padding=ft.Padding.all(14),
                         border=ft.Border.all(1, "#333"), on_click=_open, ink=True,
                     ))
 
@@ -325,62 +318,36 @@ def main(page: ft.Page):
                 ft.Container(height=40),
                 ft.Text("aiseed web creator", size=28, weight=ft.FontWeight.W_700, color="#e0e0e0",
                          text_align=ft.TextAlign.CENTER),
-                ft.Text("テンプレートを選んで始めましょう", size=14, color="#888",
-                         text_align=ft.TextAlign.CENTER),
-                ft.Container(height=24),
-                ft.Row(cards, alignment=ft.MainAxisAlignment.CENTER, spacing=16, wrap=True),
-                ft.Container(height=24),
-                *([ ft.Text("既存プロジェクト", size=13, color="#888"),
-                    *existing ] if existing else []),
-            ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, scroll=ft.ScrollMode.AUTO),
-            expand=True, padding=ft.Padding.all(40),
-        ))
-        page.update()
-
-    # ━━━ Load template / project ━━━
-    def load_template(tpl_path):
-        tpl = json.loads(tpl_path.read_text("utf-8"))
-        current_template["ref"] = tpl
-        # Create new project
-        proj_name = ft.TextField(label="プロジェクト名", hint_text="例: my-farm-site",
-            border_color="#333", focused_border_color=tpl["theme"]["accent"],
-            bgcolor="#1e1e2a", text_style=ft.TextStyle(color="#e0e0e0", size=14),
-            label_style=ft.TextStyle(color="#888", size=12), border_radius=8)
-
-        def _create(e):
-            name = proj_name.value.strip().replace(" ", "-").lower()
-            if not name: return
-            proj_dir = PROJECTS_DIR / name
-            proj_dir.mkdir(parents=True, exist_ok=True)
-            (proj_dir / "output").mkdir(exist_ok=True)
-            # Init data
-            d = {"_template_id": tpl["template_id"], "_template_name": tpl["template_name"]}
-            for sec in tpl.get("data_sections", []):
-                d[sec["id"]] = tpl.get("default_data", {}).get(sec["id"], {} if sec["type"]=="fields" else [])
-            d["pages"] = list(tpl.get("default_pages", []))
-            d["site"] = {"style": tpl["site_styles"][0] if tpl.get("site_styles") else "",
-                         "color_theme": tpl["color_themes"][0] if tpl.get("color_themes") else "", "extra_request": ""}
-            save_json(proj_dir / "site_data.json", d)
-            save_json(proj_dir / "template.json", tpl)
-            load_project(proj_dir)
-
-        content_area.controls.clear()
-        content_area.controls.append(ft.Container(
-            content=ft.Column([
-                ft.Container(height=60),
-                ft.Text(f"{tpl['icon']} {tpl['template_name']}", size=22, weight=ft.FontWeight.W_700, color="#e0e0e0"),
-                ft.Text("新しいプロジェクトを作成", size=14, color="#888"),
-                ft.Container(height=16),
-                proj_name,
+                ft.Container(height=32),
+                # 新規作成
+                ft.Text("新規プロジェクト", size=14, weight=ft.FontWeight.W_600, color="#e0e0e0"),
                 ft.Container(height=8),
-                ft.Button(content=ft.Text("作成して開始"), bgcolor=tpl["theme"]["accent"],
-                    color="white", height=44, on_click=_create),
-                ft.Container(height=16),
-                ft.TextButton(content=ft.Text("← テンプレート選択に戻る"), on_click=lambda e: show_start_screen()),
-            ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, width=400),
-            expand=True, alignment=ft.Alignment.CENTER,
+                ft.Row([
+                    proj_name,
+                    ft.Button(content=ft.Text("作成"), bgcolor="#6c8ee0",
+                        color="white", height=44, on_click=_create),
+                ], spacing=8),
+                ft.Container(height=32),
+                # 既存プロジェクト
+                *([ ft.Text("既存プロジェクト", size=14, weight=ft.FontWeight.W_600, color="#e0e0e0"),
+                    ft.Container(height=8),
+                    *existing ] if existing else []),
+            ], horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+               scroll=ft.ScrollMode.AUTO, width=500),
+            expand=True, padding=ft.Padding.all(40),
+            alignment=ft.Alignment.TOP_CENTER,
         ))
         page.update()
+
+    # デフォルトテンプレート構造（テンプレートなしプロジェクト用）
+    DEFAULT_TPL = {
+        "template_id": "_default", "template_name": "カスタム",
+        "icon": "🌐",
+        "theme": {"dark":"#141418","mid":"#1e1e2a","accent":"#6c8ee0","green":"#4a9",
+                  "text":"#e0e0e0","text2":"#888","surface":"#1e1e2a","border":"#333"},
+        "data_sections": [], "default_data": {}, "default_pages": [],
+        "site_styles": [], "color_themes": [], "system_prompt_context": "",
+    }
 
     def load_project(proj_dir):
         nonlocal data, is_building
@@ -389,22 +356,22 @@ def main(page: ft.Page):
         data.clear()
         data.update(load_json(data_file, {}))
 
-        # プロジェクト内のtemplate.jsonを優先、なければアプリのtemplatesから検索
+        # テンプレートがあれば読む、なければデフォルト
         tpl = None
         local_tpl = proj_dir / "template.json"
         if local_tpl.exists():
             tpl = load_json(local_tpl)
         else:
             tpl_id = data.get("_template_id", "")
-            for f in TEMPLATES_DIR.glob("*.json"):
-                t = json.loads(f.read_text("utf-8"))
-                if t.get("template_id") == tpl_id:
-                    tpl = t; break
-            if tpl:
-                save_json(local_tpl, tpl)
+            if tpl_id:
+                for f in TEMPLATES_DIR.glob("*.json"):
+                    t = json.loads(f.read_text("utf-8"))
+                    if t.get("template_id") == tpl_id:
+                        tpl = t; break
+                if tpl:
+                    save_json(local_tpl, tpl)
         if not tpl:
-            add_log(f"⚠ テンプレートが見つかりません")
-            show_start_screen(); return
+            tpl = dict(DEFAULT_TPL)
         current_template["ref"] = tpl
         is_building = False
         show_editor(proj_dir, tpl, initial_tab=2)
@@ -1143,7 +1110,7 @@ def main(page: ft.Page):
                 ft.Container(content=ft.Text(tpl.get("icon","📄"),size=20),width=40,height=40,
                     border_radius=10,bgcolor=theme["accent"],alignment=ft.Alignment.CENTER),
                 ft.Column([ft.Text("aiseed web creator",size=14,weight=ft.FontWeight.W_700,color=theme["text"]),
-                           ft.Text(f"{tpl['template_name']} — {proj_dir.name}",size=11,color=theme["text2"])],spacing=0),
+                           ft.Text(proj_dir.name,size=11,color=theme["text2"])],spacing=0),
             ],spacing=10),
             ft.TextButton(content=ft.Text("← プロジェクト一覧"),on_click=lambda e:show_start_screen()),
         ],alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
