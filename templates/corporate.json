@@ -1,0 +1,183 @@
+{
+  "template_name": "企業ホームページ",
+  "template_id": "corporate",
+  "icon": "🏢",
+  "theme": {
+    "dark": "#0f1117", "mid": "#1a1d28", "accent": "#3b82f6", "green": "#22c55e",
+    "text": "#e8eaf0", "text2": "#8b92a5", "surface": "#161923", "border": "#2a2f3e"
+  },
+  "system_prompt_context": "あなたは企業ホームページの制作専門デザイナーです。\n\n## デザイン\nGoogle Fonts — 信頼感とプロフェッショナルさを表現\n- 見出し: 'Inter', 'Poppins', 'Montserrat' 等のモダンなサンセリフ\n- 日本語本文: 'Noto Sans JP' (weight: 400/700)\n- コーポレートサイトにふさわしい洗練されたレイアウト\n\nカラーパレット: ビジネスブルーを基調に、信頼感・清潔感・先進性を表現。\nヒーロー: 大きなキャッチコピーとCTAボタン。企業の強みを一目で伝える。\n実績・数字: 創業年数、取引実績、従業員数などを大きく見せるカウンターセクション。\n\n## 画像（Unsplash）\nhttps://images.unsplash.com/photo-[ID]?w=1200&h=600&fit=crop\nオフィス: photo-1497366216548-37526070297c, photo-1497366811353-6870744d04b2\nチーム: photo-1522071820081-009f0129c71c, photo-1600880292203-757bb62b4baf\nビジネス: photo-1454165804606-c3d57bc86b40, photo-1507003211169-0a1dd7228f2d\n\n## トーン\n信頼感と誠実さを重視。専門用語を避け、わかりやすく。\n「何をしている会社か」「なぜ選ばれるのか」が明確に伝わるコピーライティング。",
+
+  "data_sections": [
+    {
+      "id": "company",
+      "title": "会社情報",
+      "type": "fields",
+      "fields": [
+        {"key": "name", "label": "会社名", "hint": "例: 株式会社○○"},
+        {"key": "name_en", "label": "会社名（英語）", "hint": "例: ○○ Corporation"},
+        {"key": "tagline", "label": "キャッチコピー", "hint": "例: テクノロジーで未来をつくる"},
+        {"key": "description", "label": "事業内容の概要", "multiline": true},
+        {"key": "established", "label": "設立年月", "hint": "例: 2015年4月"},
+        {"key": "ceo", "label": "代表者名"},
+        {"key": "employees", "label": "従業員数", "hint": "例: 50名"},
+        {"key": "capital", "label": "資本金", "hint": "例: 1,000万円"},
+        {"key": "address", "label": "本社所在地"},
+        {"key": "tel", "label": "電話番号"},
+        {"key": "fax", "label": "FAX番号"},
+        {"key": "industry", "label": "業種", "choices": ["IT・ソフトウェア", "製造業", "建設・不動産", "小売・流通", "飲食・サービス", "医療・福祉", "教育", "コンサルティング", "広告・メディア", "その他"]}
+      ]
+    },
+    {
+      "id": "contact",
+      "title": "連絡先・SNS",
+      "type": "fields",
+      "fields": [
+        {"key": "email", "label": "お問い合わせメール"},
+        {"key": "website", "label": "既存WebサイトURL"},
+        {"key": "linkedin", "label": "LinkedIn URL"},
+        {"key": "x_twitter", "label": "X (Twitter) URL"},
+        {"key": "facebook", "label": "Facebook URL"},
+        {"key": "instagram", "label": "Instagram URL"},
+        {"key": "youtube", "label": "YouTube URL"}
+      ]
+    },
+    {
+      "id": "strengths",
+      "title": "強み・特徴",
+      "type": "list",
+      "item_label_key": "title",
+      "item_subtitle_template": "{icon}",
+      "fields": [
+        {"key": "title", "label": "強みのタイトル", "hint": "例: 20年の実績"},
+        {"key": "icon", "label": "アイコンキーワード", "hint": "例: shield, chart, globe（Claudeがアイコン選択に使用）"},
+        {"key": "description", "label": "詳細説明", "multiline": true}
+      ]
+    },
+    {
+      "id": "services",
+      "title": "サービス・事業内容",
+      "type": "list",
+      "item_label_key": "name",
+      "item_subtitle_template": "{category}",
+      "fields": [
+        {"key": "name", "label": "サービス名"},
+        {"key": "category", "label": "カテゴリ"},
+        {"key": "description", "label": "説明", "multiline": true},
+        {"key": "target", "label": "対象", "hint": "例: 中小企業、個人事業主"},
+        {"key": "price_range", "label": "価格帯（任意）", "hint": "例: 月額5万円〜"},
+        {"key": "image_keyword", "label": "画像キーワード", "hint": "例: web development（Unsplash検索用）"}
+      ]
+    },
+    {
+      "id": "achievements",
+      "title": "実績・数字",
+      "type": "list",
+      "item_label_key": "label",
+      "item_subtitle_template": "{value}",
+      "fields": [
+        {"key": "label", "label": "項目名", "hint": "例: 取引企業数"},
+        {"key": "value", "label": "数値", "hint": "例: 500社以上"},
+        {"key": "icon", "label": "アイコンキーワード", "hint": "例: building, users, award"}
+      ]
+    },
+    {
+      "id": "cases",
+      "title": "導入事例・実績",
+      "type": "list",
+      "item_label_key": "client",
+      "item_subtitle_template": "{industry} / {service}",
+      "fields": [
+        {"key": "client", "label": "クライアント名", "hint": "例: ○○株式会社（公開可能な場合）"},
+        {"key": "industry", "label": "業種"},
+        {"key": "service", "label": "提供サービス"},
+        {"key": "challenge", "label": "課題", "multiline": true},
+        {"key": "solution", "label": "解決策", "multiline": true},
+        {"key": "result", "label": "成果", "multiline": true},
+        {"key": "testimonial", "label": "お客様の声", "multiline": true}
+      ]
+    },
+    {
+      "id": "team",
+      "title": "チーム・メンバー",
+      "type": "list",
+      "item_label_key": "name",
+      "item_subtitle_template": "{position}",
+      "fields": [
+        {"key": "name", "label": "氏名"},
+        {"key": "position", "label": "役職"},
+        {"key": "department", "label": "部署"},
+        {"key": "bio", "label": "プロフィール", "multiline": true},
+        {"key": "photo_keyword", "label": "写真キーワード", "hint": "例: business person（Unsplash検索用）"}
+      ]
+    },
+    {
+      "id": "recruit",
+      "title": "採用情報",
+      "type": "list",
+      "item_label_key": "position",
+      "item_subtitle_template": "{type} / {location}",
+      "fields": [
+        {"key": "position", "label": "職種名", "hint": "例: Webエンジニア"},
+        {"key": "type", "label": "雇用形態", "choices": ["正社員", "契約社員", "パート・アルバイト", "業務委託", "インターン"]},
+        {"key": "location", "label": "勤務地"},
+        {"key": "salary", "label": "給与", "hint": "例: 年収400〜600万円"},
+        {"key": "description", "label": "仕事内容", "multiline": true},
+        {"key": "requirements", "label": "応募条件", "multiline": true}
+      ]
+    },
+    {
+      "id": "news",
+      "title": "お知らせ",
+      "type": "list",
+      "item_label_key": "title",
+      "item_subtitle_template": "{category}",
+      "fields": [
+        {"key": "title", "label": "タイトル"},
+        {"key": "date", "label": "日付", "type": "date"},
+        {"key": "category", "label": "種類", "choices": ["お知らせ", "プレスリリース", "メディア掲載", "サービス", "採用", "IR", "その他"]},
+        {"key": "content", "label": "内容", "multiline": true},
+        {"key": "important", "label": "重要マーク", "type": "checkbox"}
+      ]
+    },
+    {
+      "id": "faq",
+      "title": "よくある質問",
+      "type": "list",
+      "item_label_key": "question",
+      "item_subtitle_template": "{category}",
+      "fields": [
+        {"key": "question", "label": "質問"},
+        {"key": "answer", "label": "回答", "multiline": true},
+        {"key": "category", "label": "カテゴリ", "choices": ["サービスについて", "料金について", "導入について", "その他"]}
+      ]
+    }
+  ],
+
+  "site_styles": ["モダン・プロフェッショナル", "ミニマル・クリーン", "コーポレート・信頼感", "スタートアップ・先進的"],
+  "color_themes": ["ビジネスブルー", "グリーン・成長", "ネイビー・重厚", "グレー・モノトーン", "レッド・情熱"],
+
+  "default_pages": [
+    {"filename": "index.html", "title": "トップページ", "description": "ヒーローセクション、事業概要、強み、実績数字、お知らせ、CTA"},
+    {"filename": "about.html", "title": "会社概要", "description": "会社情報、代表挨拶、沿革、アクセスマップ"},
+    {"filename": "services.html", "title": "サービス", "description": "サービス一覧、各サービスの詳細、料金"},
+    {"filename": "cases.html", "title": "導入事例", "description": "事例カード、課題→解決→成果のストーリー、お客様の声"},
+    {"filename": "company.html", "title": "企業情報", "description": "会社概要テーブル、チーム紹介、企業理念"},
+    {"filename": "news.html", "title": "お知らせ", "description": "ニュース一覧、カテゴリフィルタ"},
+    {"filename": "recruit.html", "title": "採用情報", "description": "募集職種、働く環境、社員の声"},
+    {"filename": "contact.html", "title": "お問い合わせ", "description": "フォーム、電話番号、アクセスマップ、FAQ"}
+  ],
+
+  "default_data": {
+    "company": {"name": "", "name_en": "", "tagline": "", "description": "", "established": "", "ceo": "", "employees": "", "capital": "", "address": "", "tel": "", "fax": "", "industry": "IT・ソフトウェア"},
+    "contact": {"email": "", "website": "", "linkedin": "", "x_twitter": "", "facebook": "", "instagram": "", "youtube": ""},
+    "strengths": [],
+    "services": [],
+    "achievements": [],
+    "cases": [],
+    "team": [],
+    "recruit": [],
+    "news": [],
+    "faq": []
+  }
+}
