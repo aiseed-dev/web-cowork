@@ -749,7 +749,7 @@ def main(page: ft.Page):
         # ── Deploy Tab ──
         proj_config=load_json(proj_dir/"config.json",{})
         d_proj=_field("プロジェクト名",proj_config.get("cf_project_name",""),"例: my-site")
-        d_acct=_field("Account ID",proj_config.get("cf_account_id",""),"ダッシュボード右側 or URL: dash.cloudflare.com/?account_id=XXX")
+        d_acct=_field("Account ID",proj_config.get("cf_account_id",""),"Workers & Pages → 下部 Account Details")
         d_token=ft.TextField(label="APIトークン",value=proj_config.get("cf_api_token",""),
             password=True,can_reveal_password=True,border_color=theme["border"],
             focused_border_color=theme["accent"],bgcolor=theme["surface"],
@@ -797,10 +797,9 @@ def main(page: ft.Page):
                 ft.Row([ft.Icon(icon=ft.Icons.CLOUD_UPLOAD,color=theme["accent"],size=28),
                     ft.Text("Cloudflare Pages デプロイ",size=18,weight=ft.FontWeight.W_700,color=theme["text"])],spacing=10),
                 ft.Divider(color=theme["border"]),d_proj,d_acct,d_token,
-                ft.Text("【Account ID】dash.cloudflare.com → 左サイドバーの任意ドメイン or Workers & Pages → 右側「Account ID」をコピー",
+                ft.Text("Account ID: Workers & Pages → 下部 Account Details | トークン: My Profile → API Tokens → Edit Cloudflare Workers",
                     size=11,color=theme["text2"]),
-                ft.Text("【APIトークン】dash.cloudflare.com → My Profile → API Tokens → Create Token → テンプレ「Cloudflare Pages:Edit」→ トークンをコピー",
-                    size=11,color=theme["text2"]),
+                ft.Text("詳しい手順は docs/user-guide.md を参照",size=10,color=theme["text2"],italic=True),
                 ft.Container(height=8),
                 ft.Row([ft.Button(content=ft.Text("🚀 デプロイ"),bgcolor=theme["accent"],color="white",height=44,width=160,on_click=deploy),
                     ft.Button(content=ft.Text("📄 HTMLを開く"),bgcolor=theme["surface"],color=theme["text"],height=44,

@@ -132,17 +132,26 @@ Cloudflare Pages にワンクリックでデプロイします。
 
 ### 事前準備
 
-1. [Cloudflare](https://dash.cloudflare.com/) にアカウント作成
-2. ダッシュボードから Account ID を確認
-3. My Profile → API Tokens → 「Create Token」
-   - テンプレート: 「Cloudflare Pages: Edit」を選択
-   - 生成されたトークンをコピー
+1. [Cloudflare](https://dash.cloudflare.com/) にアカウント作成（無料プランで可）
+
+2. **Account ID を確認**
+   1. [dash.cloudflare.com](https://dash.cloudflare.com/) にログイン
+   2. 左サイドバーの **Workers & Pages** をクリック
+   3. ページを下にスクロールし、**Account Details** セクションを見つける
+   4. **Account ID** の右側のコピーアイコンをクリック
+
+3. **API トークンを作成**
+   1. [dash.cloudflare.com/profile/api-tokens](https://dash.cloudflare.com/profile/api-tokens) にアクセス
+   2. **Create Token** をクリック
+   3. API token templates の中から **「Edit Cloudflare Workers」** の **Use template** をクリック
+   4. そのまま **Continue to summary** → **Create Token**
+   5. 表示されたトークンをコピー（この画面を閉じると再表示できません）
 
 ### デプロイ手順
 
-1. **プロジェクト名**: Cloudflare Pages のプロジェクト名（URL の一部になります）
-2. **Account ID**: Cloudflare のアカウントID
-3. **API トークン**: 上で作成したトークン
+1. **プロジェクト名**: Cloudflare Pages のプロジェクト名（`https://{名前}.pages.dev` の URL になります）
+2. **Account ID**: 上で確認した Account ID を貼り付け
+3. **API トークン**: 上で作成したトークンを貼り付け
 4. 「🚀 デプロイ」ボタンをクリック
 
 デプロイ成功後、`https://{プロジェクト名}.pages.dev` でサイトが公開されます。
@@ -164,7 +173,7 @@ Cloudflare Pages にワンクリックでデプロイします。
 | Claude の認証エラー | `claude login` を再実行 |
 | 生成が途中で止まる | max_turns (40) に達した可能性。修正指示で続きを依頼 |
 | プレビューが開かない | ポート8080が使用中。他のプロセスを終了 |
-| デプロイ失敗 | API トークンの権限を確認（Cloudflare Pages: Edit が必要） |
+| デプロイ失敗 | API トークンの権限を確認（「Edit Cloudflare Workers」テンプレートで作成） |
 | テンプレートが表示されない | `templates/` 内のJSONの構文エラーを確認 |
 
 ### 生成されたファイルの場所
