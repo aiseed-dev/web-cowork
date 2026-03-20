@@ -131,6 +131,21 @@
         {"key": "content", "label": "内容", "multiline": true},
         {"key": "important", "label": "重要マーク", "type": "checkbox"}
       ]
+    },
+    {
+      "id": "seo",
+      "title": "SEO・アクセス解析",
+      "type": "fields",
+      "fields": [
+        {"key": "ga_id", "label": "Google Analytics 測定ID", "hint": "例: G-XXXXXXXXXX"},
+        {"key": "gtm_id", "label": "Google Tag Manager ID", "hint": "例: GTM-XXXXXXX（任意）"},
+        {"key": "meta_description", "label": "サイト共通 meta description", "multiline": true, "hint": "検索結果に表示される説明文（120文字程度推奨）"},
+        {"key": "meta_keywords", "label": "meta keywords", "hint": "カンマ区切り 例: クライミング,ボルダリング,外岩"},
+        {"key": "og_image", "label": "OGP画像（SNSシェア時）", "type": "image", "hint": "1200x630px推奨"},
+        {"key": "favicon", "label": "ファビコン", "type": "image", "hint": "32x32px .png .ico"},
+        {"key": "structured_data_type", "label": "構造化データ", "choices": ["Organization", "SportsActivityLocation", "なし"]},
+        {"key": "noindex_pages", "label": "noindexにするページ", "hint": "カンマ区切り 例: contact.html"}
+      ]
     }
   ],
 
@@ -155,6 +170,7 @@
     "mirai_climbing": {"show_badge": true, "topo_link": ""},
     "event_calendar": [],
     "blog": [],
-    "news": []
+    "news": [],
+    "seo": {"ga_id": "", "gtm_id": "", "meta_description": "", "meta_keywords": "", "og_image": "", "favicon": "", "structured_data_type": "Organization", "noindex_pages": ""}
   }
 }

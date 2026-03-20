@@ -153,6 +153,21 @@
         {"key": "answer", "label": "回答", "multiline": true},
         {"key": "category", "label": "カテゴリ", "choices": ["サービスについて", "料金について", "導入について", "その他"]}
       ]
+    },
+    {
+      "id": "seo",
+      "title": "SEO・アクセス解析",
+      "type": "fields",
+      "fields": [
+        {"key": "ga_id", "label": "Google Analytics 測定ID", "hint": "例: G-XXXXXXXXXX"},
+        {"key": "gtm_id", "label": "Google Tag Manager ID", "hint": "例: GTM-XXXXXXX（任意）"},
+        {"key": "meta_description", "label": "サイト共通 meta description", "multiline": true, "hint": "検索結果に表示される説明文（120文字程度推奨）"},
+        {"key": "meta_keywords", "label": "meta keywords", "hint": "カンマ区切り 例: IT企業,システム開発,DX"},
+        {"key": "og_image", "label": "OGP画像（SNSシェア時）", "type": "image", "hint": "1200x630px推奨"},
+        {"key": "favicon", "label": "ファビコン", "type": "image", "hint": "32x32px .png .ico"},
+        {"key": "structured_data_type", "label": "構造化データ", "choices": ["Organization", "LocalBusiness", "Corporation", "なし"]},
+        {"key": "noindex_pages", "label": "noindexにするページ", "hint": "カンマ区切り 例: contact.html,thanks.html"}
+      ]
     }
   ],
 
@@ -180,6 +195,7 @@
     "team": [],
     "recruit": [],
     "news": [],
-    "faq": []
+    "faq": [],
+    "seo": {"ga_id": "", "gtm_id": "", "meta_description": "", "meta_keywords": "", "og_image": "", "favicon": "", "structured_data_type": "Organization", "noindex_pages": ""}
   }
 }

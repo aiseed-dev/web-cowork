@@ -247,10 +247,33 @@ site_dataの「blog」配列に{len(published)}件のブログ記事がありま
 6. ナビゲーションに「ブログ」リンクを含める
 """
 
-def build_system_prompt(output_dir, pages, context, wp_theme_ref=None, blog_posts=None, site_url=""):
+def build_system_prompt(output_dir, pages, context, wp_theme_ref=None, blog_posts=None, site_url="", seo_data=None):
     if not pages:
         pages = [{"filename": "index.html", "title": "トップページ", "description": "メインページ"}]
     page_list = "".join(f"  - {p.get('filename','index.html'):20s} … {p.get('title','無題')}（{p.get('description','')}）\n" for p in pages)
+
+    # ── SEO / GA section ──
+    seo_section = ""
+    if seo_data and any(seo_data.get(k) for k in ["ga_id","gtm_id","meta_description","meta_keywords","og_image","favicon","structured_data_type","noindex_pages"]):
+        seo_parts = ["## SEO・アクセス解析（site_dataの seo セクション参照）"]
+        if seo_data.get("ga_id"):
+            seo_parts.append(f"- Google Analytics: 全ページの <head> 内に gtag.js を埋め込み。測定ID: {seo_data['ga_id']}")
+        if seo_data.get("gtm_id"):
+            seo_parts.append(f"- Google Tag Manager: 全ページの <head> と <body> 直後に GTM スニペット。ID: {seo_data['gtm_id']}")
+        if seo_data.get("meta_description"):
+            seo_parts.append(f"- サイト共通 meta description: \"{seo_data['meta_description']}\"（各ページでより具体的に上書き可）")
+        if seo_data.get("meta_keywords"):
+            seo_parts.append(f"- meta keywords: \"{seo_data['meta_keywords']}\"")
+        if seo_data.get("og_image"):
+            seo_parts.append(f"- OGP デフォルト画像: {seo_data['og_image']}（og:image に設定）")
+        if seo_data.get("favicon"):
+            seo_parts.append(f"- ファビコン: <link rel=\"icon\" href=\"{seo_data['favicon']}\"> を全ページに追加")
+        sd_type = seo_data.get("structured_data_type","")
+        if sd_type and sd_type != "なし":
+            seo_parts.append(f"- 構造化データ: JSON-LD で schema.org/{sd_type} をトップページに埋め込み（site_dataの情報を使用）")
+        if seo_data.get("noindex_pages"):
+            seo_parts.append(f"- noindex 対象ページ: {seo_data['noindex_pages']}（該当ページに <meta name=\"robots\" content=\"noindex,nofollow\"> を追加）")
+        seo_section = "\n".join(seo_parts)
 
     wp_ref_section = ""
     if wp_theme_ref and wp_theme_ref.get("name"):
@@ -282,6 +305,7 @@ pure HTML/CSS/JS でオリジナルのサイトを生成してください。テ
 {page_list}
 ユーザーが定義したページ構成に従ってください。
 {wp_ref_section}
+{seo_section}
 {_build_blog_prompt(blog_posts)}
 ## データ不足時の対応
 - データが空欄・未入力の項目がある場合は、テンプレートに合った自然なプレースホルダーテキストを使用してサイトを生成してください。
@@ -888,7 +912,8 @@ def main(page: ft.Page):
                     srv=create_tools(proj_dir)
                     sys_prompt=build_system_prompt(str(output_dir.resolve()),data.get("pages",[]),
                         tpl.get("system_prompt_context",""), data.get("wp_theme_ref"),
-                        data.get("blog",[]), data.get("site",{}).get("url",""))
+                        data.get("blog",[]), data.get("site",{}).get("url",""),
+                        data.get("seo",{}))
                     opts=ClaudeAgentOptions(system_prompt=sys_prompt,
                         allowed_tools=["Read","Write","Edit","Bash",
                             "mcp__aiseed__get_site_data","mcp__aiseed__get_deploy_config",
