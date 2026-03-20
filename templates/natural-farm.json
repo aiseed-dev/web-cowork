@@ -14,11 +14,13 @@
       "title": "農園情報",
       "type": "fields",
       "fields": [
+        {"key": "hero_image", "label": "メイン画像（トップページ）", "type": "image", "hint": "畑や農園の風景写真"},
         {"key": "name", "label": "農園名", "hint": "例: 阿波自然農園"},
         {"key": "location", "label": "所在地", "hint": "例: 徳島県名西郡"},
         {"key": "description", "label": "農園の紹介", "multiline": true},
         {"key": "since", "label": "就農年"},
-        {"key": "area", "label": "耕作面積", "hint": "例: 約3反（30a）"}
+        {"key": "area", "label": "耕作面積", "hint": "例: 約3反（30a）"},
+        {"key": "gallery", "label": "農園の写真（複数可）", "type": "image", "multiple": true, "hint": "畑・作業風景・収穫の写真"}
       ]
     },
     {
@@ -51,6 +53,7 @@
       "item_label_key": "name",
       "item_subtitle_template": "{variety} / {seed_type} / {price}",
       "fields": [
+        {"key": "photo", "label": "野菜の写真", "type": "image"},
         {"key": "name", "label": "野菜名"},
         {"key": "variety", "label": "品種名", "hint": "例: 黒田五寸人参"},
         {"key": "seed_type", "label": "種の種類", "choices": ["在来種", "固定種", "F1（交配種）", "自家採種", "不明"]},
@@ -137,7 +140,7 @@
   ],
 
   "default_data": {
-    "basic": {"name": "", "location": "", "description": "", "since": "", "area": ""},
+    "basic": {"name": "", "location": "", "description": "", "since": "", "area": "", "hero_image": "", "gallery": ""},
     "contact": {"email": "", "instagram": "", "x_twitter": "", "facebook": ""},
     "philosophy": {"method": "自然農法", "soil": "", "seed": "", "not_using": "", "belief": ""},
     "items": [],
