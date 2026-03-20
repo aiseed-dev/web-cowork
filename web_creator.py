@@ -478,7 +478,7 @@ def main(page: ft.Page):
                     size=11, color=theme["text2"], max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
                 multiple = f.get("multiple", False)
 
-                def _on_img_pick(e: ft.FilePickerResultEvent, ipf=img_path_field, ip=img_preview, il=img_label):
+                def _on_img_pick(e, ipf=img_path_field, ip=img_preview, il=img_label):
                     if not e.files: return
                     images_dir = output_dir / "images"
                     images_dir.mkdir(parents=True, exist_ok=True)
@@ -1077,7 +1077,7 @@ def main(page: ft.Page):
             page.overlay.append(dlg); dlg.open = True; page.update()
 
         # WordPress XMLインポート
-        def _on_wp_import(e: ft.FilePickerResultEvent):
+        def _on_wp_import(e):
             if not e.files: return
             fpath = e.files[0].path
             try:
@@ -1158,7 +1158,7 @@ def main(page: ft.Page):
             bgcolor="#1e1e2a", text_style=ft.TextStyle(color="#e0e0e0", size=14),
             label_style=ft.TextStyle(color="#888", size=12), border_radius=8, expand=True)
 
-        def _pick_folder(e: ft.FilePickerResultEvent):
+        def _pick_folder(e):
             if e.path:
                 path_field.value = e.path
                 page.update()
