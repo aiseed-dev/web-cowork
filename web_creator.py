@@ -262,12 +262,21 @@ def main(page: ft.Page):
     log_list = ft.ListView(expand=True, spacing=2, auto_scroll=True)
     content_area = ft.Column(expand=True)
 
+    # デフォルトテンプレート構造（テンプレートなしプロジェクト用）
+    DEFAULT_TPL = {
+        "template_id": "_default", "template_name": "カスタム",
+        "icon": "🌐",
+        "theme": {"dark":"#141418","mid":"#1e1e2a","accent":"#6c8ee0","green":"#4a9",
+                  "text":"#e0e0e0","text2":"#888","surface":"#1e1e2a","border":"#333"},
+        "data_sections": [], "default_data": {},
+        "default_pages": [{"filename": "index.html", "title": "トップ", "description": "メインページ"}],
+        "site_styles": [], "color_themes": [], "system_prompt_context": "",
+    }
+
     def C(key):
         t = current_template["ref"]
         if t and "theme" in t: return t["theme"].get(key, "#888")
-        defaults = {"dark":"#141418","mid":"#1e1e2a","accent":"#6c8ee0","green":"#4a9","text":"#e0e0e0",
-                    "text2":"#888","surface":"#1e1e2a","border":"#333"}
-        return defaults.get(key, "#888")
+        return DEFAULT_TPL["theme"].get(key, "#888")
 
     def add_log(text, color=None):
         log_list.controls.append(ft.Text(f"[{datetime.now():%H:%M:%S}] {text}", size=12,
@@ -280,9 +289,9 @@ def main(page: ft.Page):
 
         # 新規プロジェクト作成フォーム
         proj_name = ft.TextField(label="プロジェクト名", hint_text="例: my-cafe-site",
-            border_color="#333", focused_border_color="#6c8ee0",
-            bgcolor="#1e1e2a", text_style=ft.TextStyle(color="#e0e0e0", size=14),
-            label_style=ft.TextStyle(color="#888", size=12), border_radius=8, expand=True)
+            border_color=C("border"), focused_border_color=C("accent"),
+            bgcolor=C("surface"), text_style=ft.TextStyle(color=C("text"), size=14),
+            label_style=ft.TextStyle(color=C("text2"), size=12), border_radius=8, expand=True)
 
         def _create(e):
             name = proj_name.value.strip().replace(" ", "-").lower()
@@ -290,7 +299,7 @@ def main(page: ft.Page):
             proj_dir = PROJECTS_DIR / name
             proj_dir.mkdir(parents=True, exist_ok=True)
             (proj_dir / "output").mkdir(exist_ok=True)
-            d = {"pages": [{"filename": "index.html", "title": "トップ", "description": "メインページ"}],
+            d = {"pages": list(DEFAULT_TPL["default_pages"]),
                  "site": {"style": "", "color_theme": "", "extra_request": ""}}
             save_json(proj_dir / "site_data.json", d)
             load_project(proj_dir)
@@ -306,30 +315,30 @@ def main(page: ft.Page):
                         load_project(path)
                     existing.append(ft.Container(
                         content=ft.Row([
-                            ft.Icon(ft.Icons.FOLDER_OUTLINED, color="#6c8ee0", size=20),
-                            ft.Text(d.name, size=14, weight=ft.FontWeight.W_600, color="#e0e0e0", expand=True),
+                            ft.Icon(ft.Icons.FOLDER_OUTLINED, color=C("accent"), size=20),
+                            ft.Text(d.name, size=14, weight=ft.FontWeight.W_600, color=C("text"), expand=True),
                         ], spacing=10),
-                        bgcolor="#1e1e2a", border_radius=8, padding=ft.Padding.all(14),
-                        border=ft.Border.all(1, "#333"), on_click=_open, ink=True,
+                        bgcolor=C("surface"), border_radius=8, padding=ft.Padding.all(14),
+                        border=ft.Border.all(1, C("border")), on_click=_open, ink=True,
                     ))
 
         content_area.controls.append(ft.Container(
             content=ft.Column([
                 ft.Container(height=40),
-                ft.Text("aiseed web creator", size=28, weight=ft.FontWeight.W_700, color="#e0e0e0",
+                ft.Text("aiseed web creator", size=28, weight=ft.FontWeight.W_700, color=C("text"),
                          text_align=ft.TextAlign.CENTER),
                 ft.Container(height=32),
                 # 新規作成
-                ft.Text("新規プロジェクト", size=14, weight=ft.FontWeight.W_600, color="#e0e0e0"),
+                ft.Text("新規プロジェクト", size=14, weight=ft.FontWeight.W_600, color=C("text")),
                 ft.Container(height=8),
                 ft.Row([
                     proj_name,
-                    ft.Button(content=ft.Text("作成"), bgcolor="#6c8ee0",
+                    ft.Button(content=ft.Text("作成"), bgcolor=C("accent"),
                         color="white", height=44, on_click=_create),
                 ], spacing=8),
                 ft.Container(height=32),
                 # 既存プロジェクト
-                *([ ft.Text("既存プロジェクト", size=14, weight=ft.FontWeight.W_600, color="#e0e0e0"),
+                *([ ft.Text("既存プロジェクト", size=14, weight=ft.FontWeight.W_600, color=C("text")),
                     ft.Container(height=8),
                     *existing ] if existing else []),
             ], horizontal_alignment=ft.CrossAxisAlignment.CENTER,
@@ -338,16 +347,6 @@ def main(page: ft.Page):
             alignment=ft.Alignment.TOP_CENTER,
         ))
         page.update()
-
-    # デフォルトテンプレート構造（テンプレートなしプロジェクト用）
-    DEFAULT_TPL = {
-        "template_id": "_default", "template_name": "カスタム",
-        "icon": "🌐",
-        "theme": {"dark":"#141418","mid":"#1e1e2a","accent":"#6c8ee0","green":"#4a9",
-                  "text":"#e0e0e0","text2":"#888","surface":"#1e1e2a","border":"#333"},
-        "data_sections": [], "default_data": {}, "default_pages": [],
-        "site_styles": [], "color_themes": [], "system_prompt_context": "",
-    }
 
     def load_project(proj_dir):
         nonlocal data, is_building
@@ -907,23 +906,55 @@ def main(page: ft.Page):
 
         # ── Deploy Tab ──
         proj_config=load_json(proj_dir/"config.json",{})
-        d_proj=_field("プロジェクト名",proj_config.get("cf_project_name",""),"例: my-site")
-        d_acct=_field("Account ID",proj_config.get("cf_account_id",""),"Workers & Pages → 下部 Account Details")
-        d_token=ft.TextField(label="APIトークン",value=proj_config.get("cf_api_token",""),
+        d_result=ft.Text("",size=13,selectable=True)
+        deploy_content=ft.Column(spacing=10)
+
+        # -- Cloudflare fields --
+        cf_proj=_field("プロジェクト名",proj_config.get("cf_project_name",""),"例: my-site")
+        cf_acct=_field("Account ID",proj_config.get("cf_account_id",""),"Workers & Pages → 下部 Account Details")
+        cf_token=ft.TextField(label="APIトークン",value=proj_config.get("cf_api_token",""),
             password=True,can_reveal_password=True,border_color=theme["border"],
             focused_border_color=theme["accent"],bgcolor=theme["surface"],
             text_style=ft.TextStyle(color=theme["text"],size=13),
             label_style=ft.TextStyle(color=theme["text2"],size=12),border_radius=8,
             content_padding=ft.Padding.symmetric(horizontal=12,vertical=10))
-        d_result=ft.Text("",size=13,selectable=True)
 
-        def deploy(e):
-            n=d_proj.value.strip();acct=d_acct.value.strip();token=d_token.value.strip()
+        # -- SSH fields --
+        ssh_host=_field("ホスト",proj_config.get("ssh_host",""),"例: example.com")
+        ssh_port=_field("ポート",proj_config.get("ssh_port","22"),"22")
+        ssh_user=_field("ユーザー名",proj_config.get("ssh_user",""),"例: webadmin")
+        ssh_key=_field("秘密鍵パス",proj_config.get("ssh_key",""),"例: ~/.ssh/id_rsa（空=パスワード認証）")
+        ssh_pass=ft.TextField(label="パスワード",value=proj_config.get("ssh_password",""),
+            password=True,can_reveal_password=True,border_color=theme["border"],
+            focused_border_color=theme["accent"],bgcolor=theme["surface"],
+            text_style=ft.TextStyle(color=theme["text"],size=13),
+            label_style=ft.TextStyle(color=theme["text2"],size=12),border_radius=8,
+            content_padding=ft.Padding.symmetric(horizontal=12,vertical=10))
+        ssh_path=_field("リモートパス",proj_config.get("ssh_remote_path",""),"例: /var/www/html")
+
+        # -- FTP fields --
+        ftp_host=_field("ホスト",proj_config.get("ftp_host",""),"例: ftp.example.com")
+        ftp_port=_field("ポート",proj_config.get("ftp_port","21"),"21")
+        ftp_user=_field("ユーザー名",proj_config.get("ftp_user",""),"")
+        ftp_pass=ft.TextField(label="パスワード",value=proj_config.get("ftp_password",""),
+            password=True,can_reveal_password=True,border_color=theme["border"],
+            focused_border_color=theme["accent"],bgcolor=theme["surface"],
+            text_style=ft.TextStyle(color=theme["text"],size=13),
+            label_style=ft.TextStyle(color=theme["text2"],size=12),border_radius=8,
+            content_padding=ft.Padding.symmetric(horizontal=12,vertical=10))
+        ftp_path=_field("リモートパス",proj_config.get("ftp_remote_path",""),"例: /public_html")
+        ftp_tls=ft.Checkbox(label="FTPS (TLS) を使用",value=proj_config.get("ftp_tls",True),
+            check_color="white",active_color=theme["accent"],
+            label_style=ft.TextStyle(color=theme["text"],size=13))
+
+        def _deploy_cf():
+            n=cf_proj.value.strip();acct=cf_acct.value.strip();token=cf_token.value.strip()
             if not all([n,acct,token]):
                 d_result.value="⚠ 全て入力してください";d_result.color="#eab308";page.update();return
             if not site_file.exists():
                 d_result.value="⚠ サイト未生成";d_result.color="#eab308";page.update();return
-            pc={"cf_project_name":n,"cf_account_id":acct,"cf_api_token":token}
+            pc=load_json(proj_dir/"config.json",{})
+            pc.update({"cf_project_name":n,"cf_account_id":acct,"cf_api_token":token})
             save_json(proj_dir/"config.json",pc)
             d_result.value="⏳ デプロイ中...";d_result.color=theme["text2"];page.update()
             def _r():
@@ -951,21 +982,140 @@ def main(page: ft.Page):
                 page.update()
             threading.Thread(target=_r,daemon=True).start()
 
+        def _deploy_ssh():
+            host=ssh_host.value.strip();port=ssh_port.value.strip() or "22"
+            user=ssh_user.value.strip();remote=ssh_path.value.strip()
+            key_path=ssh_key.value.strip();password=ssh_pass.value
+            if not all([host,user,remote]):
+                d_result.value="⚠ ホスト・ユーザー名・リモートパスを入力してください";d_result.color="#eab308";page.update();return
+            if not site_file.exists():
+                d_result.value="⚠ サイト未生成";d_result.color="#eab308";page.update();return
+            pc=load_json(proj_dir/"config.json",{})
+            pc.update({"ssh_host":host,"ssh_port":port,"ssh_user":user,
+                        "ssh_key":key_path,"ssh_password":password,"ssh_remote_path":remote})
+            save_json(proj_dir/"config.json",pc)
+            d_result.value="⏳ SSH デプロイ中...";d_result.color=theme["text2"];page.update()
+            def _r():
+                try:
+                    import subprocess
+                    src=str(output_dir)+"/"
+                    key_arg=["-e",f"ssh -p {port} -i {key_path} -o StrictHostKeyChecking=no"] if key_path else ["-e",f"ssh -p {port} -o StrictHostKeyChecking=no"]
+                    if not key_path and password:
+                        cmd=["sshpass","-p",password,"rsync","-avz","--delete"]+key_arg+[src,f"{user}@{host}:{remote}/"]
+                    else:
+                        cmd=["rsync","-avz","--delete"]+key_arg+[src,f"{user}@{host}:{remote}/"]
+                    result=subprocess.run(cmd,capture_output=True,text=True,timeout=120)
+                    if result.returncode==0:
+                        count=len([fp for fp in output_dir.rglob("*") if fp.is_file()])
+                        d_result.value=f"✅ SSH デプロイ成功！({count}ファイル)\n{user}@{host}:{remote}";d_result.color=theme["green"]
+                    else:
+                        d_result.value=f"❌ rsync失敗:\n{result.stderr.strip()}";d_result.color="#ef4444"
+                except FileNotFoundError:
+                    d_result.value="❌ rsync が見つかりません（sudo apt install rsync）";d_result.color="#ef4444"
+                except Exception as ex: d_result.value=f"❌ {ex}";d_result.color="#ef4444"
+                page.update()
+            threading.Thread(target=_r,daemon=True).start()
+
+        def _deploy_ftp():
+            host=ftp_host.value.strip();port=int(ftp_port.value.strip() or "21")
+            user=ftp_user.value.strip();password=ftp_pass.value;remote=ftp_path.value.strip()
+            use_tls=ftp_tls.value
+            if not all([host,user,remote]):
+                d_result.value="⚠ ホスト・ユーザー名・リモートパスを入力してください";d_result.color="#eab308";page.update();return
+            if not site_file.exists():
+                d_result.value="⚠ サイト未生成";d_result.color="#eab308";page.update();return
+            pc=load_json(proj_dir/"config.json",{})
+            pc.update({"ftp_host":host,"ftp_port":str(port),"ftp_user":user,
+                        "ftp_password":password,"ftp_remote_path":remote,"ftp_tls":use_tls})
+            save_json(proj_dir/"config.json",pc)
+            d_result.value="⏳ FTP デプロイ中...";d_result.color=theme["text2"];page.update()
+            def _r():
+                try:
+                    import ftplib
+                    ftp=ftplib.FTP_TLS() if use_tls else ftplib.FTP()
+                    ftp.connect(host,port,timeout=30)
+                    ftp.login(user,password)
+                    if use_tls: ftp.prot_p()
+                    count=0
+                    def _ensure_dir(rdir):
+                        parts=rdir.strip("/").split("/")
+                        for p in parts:
+                            if not p: continue
+                            try: ftp.mkd(p)
+                            except ftplib.error_perm: pass
+                            ftp.cwd(p)
+                    def _upload(local_dir,remote_base):
+                        nonlocal count
+                        for item in local_dir.iterdir():
+                            rel=item.relative_to(output_dir).as_posix()
+                            rpath=f"{remote_base}/{rel}"
+                            if item.is_dir():
+                                try: ftp.mkd(rpath)
+                                except ftplib.error_perm: pass
+                                _upload(item,remote_base)
+                            else:
+                                with open(item,"rb") as f:
+                                    ftp.storbinary(f"STOR {rpath}",f)
+                                count+=1
+                    _upload(output_dir,remote.rstrip("/"))
+                    ftp.quit()
+                    d_result.value=f"✅ FTP デプロイ成功！({count}ファイル)\n{host}:{remote}";d_result.color=theme["green"]
+                except Exception as ex: d_result.value=f"❌ {ex}";d_result.color="#ef4444"
+                page.update()
+            threading.Thread(target=_r,daemon=True).start()
+
+        def deploy(e):
+            method=deploy_method.value
+            pc=load_json(proj_dir/"config.json",{})
+            pc["deploy_method"]=method
+            save_json(proj_dir/"config.json",pc)
+            if method=="Cloudflare Pages": _deploy_cf()
+            elif method=="SSH (rsync)": _deploy_ssh()
+            elif method=="FTP / FTPS": _deploy_ftp()
+
+        # -- Method panels --
+        cf_panel=ft.Column([cf_proj,cf_acct,cf_token,
+            ft.Text("Account ID: Workers & Pages → 下部 Account Details\nトークン: My Profile → API Tokens → Edit Cloudflare Workers",
+                size=11,color=theme["text2"])],spacing=10)
+        ssh_panel=ft.Column([ssh_host,ft.Row([ssh_port,ssh_user],spacing=8),ssh_key,ssh_pass,ssh_path,
+            ft.Text("rsync を使用してファイルを転送します。秘密鍵またはパスワード認証（sshpass必要）に対応。",
+                size=11,color=theme["text2"])],spacing=10)
+        ftp_panel=ft.Column([ftp_host,ft.Row([ftp_port,ftp_user],spacing=8),ftp_pass,ftp_path,ftp_tls,
+            ft.Text("Python標準ライブラリ ftplib を使用。追加インストール不要。",
+                size=11,color=theme["text2"])],spacing=10)
+
+        method_panels={"Cloudflare Pages":cf_panel,"SSH (rsync)":ssh_panel,"FTP / FTPS":ftp_panel}
+        saved_method=proj_config.get("deploy_method","Cloudflare Pages")
+
+        def _switch_method(e):
+            deploy_content.controls.clear()
+            deploy_content.controls.append(method_panels.get(deploy_method.value,cf_panel))
+            page.update()
+
+        deploy_method=ft.Dropdown(label="デプロイ方法",
+            value=saved_method,
+            options=[ft.DropdownOption(m) for m in ["Cloudflare Pages","SSH (rsync)","FTP / FTPS"]],
+            border_color=theme["border"],focused_border_color=theme["accent"],
+            bgcolor=theme["surface"],text_style=ft.TextStyle(color=theme["text"],size=13),
+            label_style=ft.TextStyle(color=theme["text2"],size=12),border_radius=8,
+            on_change=_switch_method)
+        deploy_content.controls.append(method_panels.get(saved_method,cf_panel))
+
         tab_deploy=ft.Container(content=ft.Column([
             ft.Container(content=ft.Column([
                 ft.Row([ft.Icon(icon=ft.Icons.CLOUD_UPLOAD,color=theme["accent"],size=28),
-                    ft.Text("Cloudflare Pages デプロイ",size=18,weight=ft.FontWeight.W_700,color=theme["text"])],spacing=10),
-                ft.Divider(color=theme["border"]),d_proj,d_acct,d_token,
-                ft.Text("Account ID: Workers & Pages → 下部 Account Details | トークン: My Profile → API Tokens → Edit Cloudflare Workers",
-                    size=11,color=theme["text2"]),
-                ft.Text("詳しい手順は docs/user-guide.md を参照",size=10,color=theme["text2"],italic=True),
+                    ft.Text("デプロイ",size=18,weight=ft.FontWeight.W_700,color=theme["text"])],spacing=10),
+                ft.Divider(color=theme["border"]),
+                deploy_method,
+                ft.Container(height=4),
+                deploy_content,
                 ft.Container(height=8),
-                ft.Row([ft.Button(content=ft.Text("🚀 デプロイ"),bgcolor=theme["accent"],color="white",height=44,width=160,on_click=deploy),
-                    ft.Button(content=ft.Text("📄 HTMLを開く"),bgcolor=theme["surface"],color=theme["text"],height=44,
+                ft.Row([ft.Button(content=ft.Text("デプロイ"),bgcolor=theme["accent"],color="white",height=44,width=160,on_click=deploy),
+                    ft.Button(content=ft.Text("HTMLを開く"),bgcolor=theme["surface"],color=theme["text"],height=44,
                         on_click=lambda e:webbrowser.open(f"http://localhost:8080") if site_file.exists() else None)],spacing=12),
                 ft.Container(height=8),d_result,
             ],spacing=10),bgcolor=theme["surface"],border_radius=12,padding=ft.Padding.all(24),
-                border=ft.Border.all(1,theme["border"]),width=520),
+                border=ft.Border.all(1,theme["border"]),width=560),
         ],horizontal_alignment=ft.CrossAxisAlignment.CENTER,scroll=ft.ScrollMode.AUTO),expand=True,padding=ft.Padding.all(20))
 
         # ── Blog Tab ──
