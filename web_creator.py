@@ -800,14 +800,15 @@ def main(page: ft.Page):
         ],horizontal_alignment=ft.CrossAxisAlignment.CENTER,scroll=ft.ScrollMode.AUTO),expand=True,padding=ft.Padding.all(20))
 
         # ── Tabs ──
-        tabs=ft.Tabs(selected_index=0,animation_duration=200,
+        tab_bar=ft.TabBar(
+            tabs=[ft.Tab(label="📋 データ"),ft.Tab(label="⚡ ビルド"),ft.Tab(label="☁️ デプロイ")],
             label_color=theme["accent"],unselected_label_color=theme["text2"],
             indicator_color=theme["accent"],divider_color=theme["border"],
             label_padding=ft.Padding.symmetric(horizontal=16,vertical=8),
-            label_text_style=ft.TextStyle(size=13,weight=ft.FontWeight.W_600),
-            tabs=[ft.Tab(label="📋 データ",content_control=tab_data),
-                  ft.Tab(label="⚡ ビルド",content_control=tab_build),
-                  ft.Tab(label="☁️ デプロイ",content_control=tab_deploy)],expand=True)
+            label_text_style=ft.TextStyle(size=13,weight=ft.FontWeight.W_600))
+        tab_view=ft.TabBarView(controls=[tab_data,tab_build,tab_deploy],expand=True)
+        tabs=ft.Tabs(selected_index=0,animation_duration=200,
+            content=ft.Column([tab_bar,tab_view],expand=True),length=3,expand=True)
 
         header=ft.Container(content=ft.Row([
             ft.Row([
@@ -819,7 +820,7 @@ def main(page: ft.Page):
             ft.TextButton(content=ft.Text("← プロジェクト一覧"),on_click=lambda e:show_start_screen()),
         ],alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
         bgcolor=theme["mid"],padding=ft.Padding.symmetric(horizontal=20,vertical=12),
-        border=ft.border.only(bottom=ft.BorderSide(1,theme["border"])))
+        border=ft.Border.only(bottom=ft.BorderSide(1,theme["border"])))
 
         content_area.controls.clear()
         content_area.controls.append(ft.Column([header,tabs],expand=True,spacing=0))
