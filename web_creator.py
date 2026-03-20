@@ -249,6 +249,7 @@ def main(page: ft.Page):
             d["site"] = {"style": tpl["site_styles"][0] if tpl.get("site_styles") else "",
                          "color_theme": tpl["color_themes"][0] if tpl.get("color_themes") else "", "extra_request": ""}
             save_json(proj_dir / "site_data.json", d)
+            save_json(proj_dir / "template.json", tpl)
             load_project(proj_dir)
 
         content_area.controls.clear()
@@ -276,15 +277,21 @@ def main(page: ft.Page):
         data.clear()
         data.update(load_json(data_file, {}))
 
-        # Find template
-        tpl_id = data.get("_template_id", "")
+        # プロジェクト内のtemplate.jsonを優先、なければアプリのtemplatesから検索
         tpl = None
-        for f in TEMPLATES_DIR.glob("*.json"):
-            t = json.loads(f.read_text("utf-8"))
-            if t.get("template_id") == tpl_id:
-                tpl = t; break
+        local_tpl = proj_dir / "template.json"
+        if local_tpl.exists():
+            tpl = load_json(local_tpl)
+        else:
+            tpl_id = data.get("_template_id", "")
+            for f in TEMPLATES_DIR.glob("*.json"):
+                t = json.loads(f.read_text("utf-8"))
+                if t.get("template_id") == tpl_id:
+                    tpl = t; break
+            if tpl:
+                save_json(local_tpl, tpl)
         if not tpl:
-            add_log(f"⚠ テンプレート '{tpl_id}' が見つかりません")
+            add_log(f"⚠ テンプレートが見つかりません")
             show_start_screen(); return
         current_template["ref"] = tpl
         is_building = False
