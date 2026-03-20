@@ -26,6 +26,19 @@ pip install -r requirements.txt
 claude login
 ```
 
+## プロジェクト保存先の設定（任意）
+
+デフォルトではアプリ直下の `projects/` に保存されますが、`config.json` で外部パスに変更できます。
+自分のGitリポジトリを指定すれば、生成したサイトをGitHubで管理できます。
+
+```json
+{
+  "projects_dir": "/home/user/my-websites"
+}
+```
+
+> **ヒント:** `~` も使えます（例: `"~/my-websites"`）。ディレクトリは自動作成されます。
+
 ## 起動
 
 ```bash

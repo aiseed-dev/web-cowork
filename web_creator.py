@@ -22,8 +22,21 @@ import requests
 
 BASE_DIR = Path(__file__).parent
 TEMPLATES_DIR = BASE_DIR / "templates"
-PROJECTS_DIR = BASE_DIR / "projects"
 CONFIG_FILE = BASE_DIR / "config.json"
+
+def _resolve_projects_dir():
+    cfg = {}
+    if CONFIG_FILE.exists():
+        try: cfg = json.loads(CONFIG_FILE.read_text("utf-8"))
+        except Exception: pass
+    custom = cfg.get("projects_dir", "")
+    if custom:
+        p = Path(custom).expanduser().resolve()
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+    return BASE_DIR / "projects"
+
+PROJECTS_DIR = _resolve_projects_dir()
 
 def load_json(path, default=None):
     if path.exists(): return json.loads(path.read_text("utf-8"))
