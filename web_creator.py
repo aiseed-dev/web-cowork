@@ -80,6 +80,46 @@ def generate_sitemap(output_dir: Path, site_url: str, pages: list, blog_posts: l
     robots = f"User-agent: *\nAllow: /\nSitemap: {site_url}/sitemap.xml\n"
     (output_dir / "robots.txt").write_text(robots, "utf-8")
 
+# ── Cloudflare R2 画像アップロード ──
+def upload_images_to_r2(output_dir: Path, account_id: str, token: str, bucket: str, log_fn=None):
+    """output_dir/images/ 内の画像を R2 バケットにアップロード。
+    Returns: (成功数, 公開URL prefix)"""
+    images_dir = output_dir / "images"
+    if not images_dir.exists():
+        return 0, ""
+    base = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/r2/buckets"
+    headers = {"Authorization": f"Bearer {token}"}
+    # バケット作成（なければ）
+    r = requests.get(f"{base}/{bucket}", headers=headers, timeout=30)
+    if r.status_code == 404:
+        requests.put(base, headers={**headers, "Content-Type": "application/json"},
+            json={"name": bucket}, timeout=30)
+    # S3互換APIでアップロード
+    import hashlib, hmac
+    from datetime import datetime, timezone
+    from urllib.parse import quote
+    s3_host = f"{account_id}.r2.cloudflarestorage.com"
+    count = 0
+    for fp in images_dir.rglob("*"):
+        if not fp.is_file():
+            continue
+        rel = fp.relative_to(images_dir).as_posix()
+        # Content-Type 推定
+        ext = fp.suffix.lower()
+        ct_map = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
+                  ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml", ".ico": "image/x-icon"}
+        ct = ct_map.get(ext, "application/octet-stream")
+        body = fp.read_bytes()
+        # Cloudflare R2 REST API (non-S3) upload
+        upload_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/r2/buckets/{bucket}/objects/{quote(rel, safe='')}"
+        rr = requests.put(upload_url, headers={**headers, "Content-Type": ct}, data=body, timeout=60)
+        if rr.ok:
+            count += 1
+        if log_fn and count % 5 == 0:
+            log_fn(f"  R2: {count}枚アップロード中...")
+    pub_url = f"https://pub-{account_id[:8]}.r2.dev/{bucket}"
+    return count, pub_url
+
 BASE_DIR = Path(__file__).parent
 TEMPLATES_DIR = BASE_DIR / "templates"
 CONFIG_FILE = BASE_DIR / "config.json"
@@ -1022,6 +1062,10 @@ def main(page: ft.Page):
         # -- Cloudflare fields --
         cf_proj=_field("サイト名（英数字・ハイフン）",proj_config.get("cf_project_name",""),"例: my-farm-site（公開URLになります）")
         cf_acct=_field("Account ID（32文字の英数字）",proj_config.get("cf_account_id",""),"上の手順でコピーした値を貼り付け")
+        cf_r2_enable=ft.Checkbox(label="画像を R2 にバックアップする（推奨）",
+            value=proj_config.get("cf_r2_enable",True),check_color="white",active_color=theme["accent"],
+            label_style=ft.TextStyle(color=theme["text"],size=13))
+        cf_r2_bucket=_field("R2 バケット名",proj_config.get("cf_r2_bucket",""),"空欄 = サイト名-images を自動使用")
         cf_token=ft.TextField(label="APIトークン",value=proj_config.get("cf_api_token",""),
             password=True,can_reveal_password=True,border_color=theme["border"],
             focused_border_color=theme["accent"],bgcolor=theme["surface"],
@@ -1063,8 +1107,10 @@ def main(page: ft.Page):
                 d_result.value="⚠ 全て入力してください";d_result.color="#eab308";page.update();return
             if not site_file.exists():
                 d_result.value="⚠ サイト未生成";d_result.color="#eab308";page.update();return
+            r2_on=cf_r2_enable.value;r2_bkt=cf_r2_bucket.value.strip() or f"{n}-images"
             pc=load_json(proj_dir/"config.json",{})
-            pc.update({"cf_project_name":n,"cf_account_id":acct,"cf_api_token":token})
+            pc.update({"cf_project_name":n,"cf_account_id":acct,"cf_api_token":token,
+                        "cf_r2_enable":r2_on,"cf_r2_bucket":r2_bkt})
             save_json(proj_dir/"config.json",pc)
             d_result.value="⏳ デプロイ中...";d_result.color=theme["text2"];page.update()
             def _r():
@@ -1073,10 +1119,19 @@ def main(page: ft.Page):
                     headers={"Authorization":f"Bearer {token}"}
                     r=requests.get(f"{base}/{n}",headers=headers,timeout=30)
                     if r.status_code==404:
-                        r2=requests.post(base,headers={**headers,"Content-Type":"application/json"},
+                        r2_resp=requests.post(base,headers={**headers,"Content-Type":"application/json"},
                             json={"name":n,"production_branch":"main"},timeout=30)
-                        if not r2.ok:
-                            d_result.value=f"❌ {r2.json().get('errors',[{}])[0].get('message','失敗')}";d_result.color="#ef4444";page.update();return
+                        if not r2_resp.ok:
+                            d_result.value=f"❌ {r2_resp.json().get('errors',[{}])[0].get('message','失敗')}";d_result.color="#ef4444";page.update();return
+                    # R2 画像バックアップ
+                    r2_msg=""
+                    if r2_on and (output_dir/"images").exists():
+                        d_result.value="⏳ 画像を R2 にバックアップ中...";page.update()
+                        def _log(m): d_result.value=m;page.update()
+                        img_count,_=upload_images_to_r2(output_dir,acct,token,r2_bkt,_log)
+                        if img_count>0: r2_msg=f"\nR2 バックアップ: {img_count}枚"
+                    # Pages デプロイ
+                    d_result.value="⏳ サイトをデプロイ中...";page.update()
                     files={}
                     for fp in output_dir.rglob("*"):
                         if fp.is_file():
@@ -1085,7 +1140,7 @@ def main(page: ft.Page):
                     r3=requests.post(f"{base}/{n}/deployments",headers=headers,files=files,timeout=120)
                     if r3.ok:
                         url=r3.json().get("result",{}).get("url",f"https://{n}.pages.dev")
-                        d_result.value=f"✅ デプロイ成功！({len(files)}ファイル)\n{url}";d_result.color=theme["green"]
+                        d_result.value=f"✅ デプロイ成功！({len(files)}ファイル)\n{url}{r2_msg}";d_result.color=theme["green"]
                         _switch_cf_view(True)
                     else:
                         d_result.value=f"❌ {r3.json().get('errors',[{}])[0].get('message','失敗')}";d_result.color="#ef4444"
@@ -1215,13 +1270,20 @@ def main(page: ft.Page):
                 "API Tokens ページを開く","https://dash.cloudflare.com/profile/api-tokens"),
             ft.Divider(color=theme["border"]),
             cf_proj,cf_acct,cf_token,
+            ft.Divider(color=theme["border"]),
+            ft.Text("画像バックアップ（R2）",size=13,weight=ft.FontWeight.W_600,color=theme["text"]),
+            ft.Text("デプロイ時に画像を Cloudflare R2 に自動バックアップします。\n"
+                "パソコンが壊れても画像が失われません。同じアカウントで無料（10GB）。",
+                size=12,color=theme["text2"]),
+            cf_r2_enable,cf_r2_bucket,
+            ft.Divider(color=theme["border"]),
             ft.Text("一度設定すれば、次回からは「デプロイ」ボタンを押すだけです。\n"
                 "公開URL: https://（サイト名）.pages.dev",size=11,color=theme["text2"]),
         ],spacing=8)
         cf_configured=ft.Column([
             ft.Row([ft.Icon(ft.Icons.CHECK_CIRCLE,color=theme["green"],size=20),
                 ft.Text("設定済み — ボタンを押すだけで公開できます",size=13,weight=ft.FontWeight.W_600,color=theme["green"])],spacing=6),
-            cf_proj,cf_acct,cf_token,
+            cf_proj,cf_acct,cf_token,cf_r2_enable,cf_r2_bucket,
             ft.TextButton(content=ft.Text("セットアップガイドを表示",size=11,color=theme["text2"]),
                 on_click=lambda e:(_switch_cf_view(False),)),
         ],spacing=8)
