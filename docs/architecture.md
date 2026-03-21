@@ -2,11 +2,12 @@
 
 ## 概要
 
-aiseed web creator は「テンプレート駆動型」のホームページ生成ツールです。
-1つのアプリケーションで、農園・クライミングクラブ・カフェなど、あらゆるジャンルのサイトを生成できます。
+aiseed web creator は「テンプレート + プラグイン駆動型」のホームページ生成ツールです。
+1つのアプリケーションで、農園・クライミングクラブ・企業など、あらゆるジャンルのサイトを生成できます。
 
 **設計原則:**
 - テンプレートJSON 1ファイルが UI・プロンプト・データ構造のすべてを定義
+- プラグインがテンプレート横断の共通機能を提供（ブログ、ギャラリー等）
 - Claude Agent SDK がサイトを自律生成（ユーザーはコードを書かない）
 - pure HTML/CSS/JS 出力（フレームワーク依存なし）
 - Python のみで動作（Node.js 不要）
@@ -14,32 +15,33 @@ aiseed web creator は「テンプレート駆動型」のホームページ生�
 ## システム構成図
 
 ```
-┌─────────────────────────────────────────────────────┐
-│                   Flet GUI (Python)                  │
-│                                                      │
-│  ┌──────────┐  ┌──────────┐  ┌──────────────────┐   │
-│  │ データタブ │  │ ビルドタブ │  │ デプロイタブ      │   │
-│  │(動的フォーム)│ │(チャット)  │  │(Cloudflare Pages)│   │
-│  └─────┬────┘  └─────┬────┘  └────────┬─────────┘   │
-│        │             │                │              │
-│        ▼             ▼                ▼              │
-│  ┌──────────┐  ┌──────────────┐  ┌──────────┐       │
-│  │site_data  │  │Claude Agent  │  │CF API    │       │
-│  │  .json    │  │   SDK        │  │(requests)│       │
-│  └──────────┘  └──────┬───────┘  └──────────┘       │
-│                       │                              │
-│                 ┌─────┴──────┐                       │
-│                 │ MCP Server │                       │
-│                 │  (aiseed)  │                       │
-│                 └────────────┘                       │
-└─────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│                      Flet GUI (Python)                       │
+│                                                              │
+│  ┌──────────────────┐  ┌──────────┐  ┌──────────────────┐   │
+│  │ 📋 データタブ      │  │ ⚡ ビルド │  │ ☁️ デプロイ       │   │
+│  │(テンプレート+       │  │(チャット)  │  │(CF / SSH / FTP)  │   │
+│  │ プラグインフォーム)  │  │          │  │                  │   │
+│  └────────┬─────────┘  └─────┬────┘  └────────┬─────────┘   │
+│           │                  │                 │              │
+│     ┌─────▼──────┐    ┌─────▼──────────┐  ┌──▼────────┐     │
+│     │site_data   │    │Claude Agent    │  │CF API     │     │
+│     │  .json     │    │   SDK          │  │SSH rsync  │     │
+│     └────────────┘    └──────┬─────────┘  │FTP        │     │
+│                              │            └───────────┘     │
+│     ┌────────────┐     ┌─────┴──────┐                       │
+│     │ digiKam    │     │ MCP Server │                       │
+│     │ Browser    │     │  (aiseed)  │                       │
+│     │(SQLite直読)│     └────────────┘                       │
+│     └────────────┘                                          │
+└──────────────────────────────────────────────────────────────┘
                         │
                         ▼
               ┌──────────────────┐
               │  output/          │
               │  ├── css/style.css│
               │  ├── index.html   │
-              │  ├── about.html   │
+              │  ├── images/      │
               │  └── ...          │
               └──────────────────┘
 ```
@@ -47,11 +49,19 @@ aiseed web creator は「テンプレート駆動型」のホームページ生�
 ## ディレクトリ構造
 
 ```
-aiseed-web-creator/
+web-creator/
 ├── web_creator.py          # メインアプリ（Flet GUI + Agent連携）
 ├── templates/              # テンプレートJSON（ドメイン定義）
 │   ├── natural-farm.json   # 🌿 自然農法の農家
+│   ├── corporate.json      # 🏢 企業ホームページ
 │   └── mirai-climbing.json # 🧗 クライミンググループ
+├── plugins/                # プラグイン（テンプレート横断の共通機能）
+│   ├── photo-gallery/      # 📸 フォトギャラリー
+│   │   ├── plugin.json
+│   │   └── src/            # リファレンスコード
+│   └── blog/               # 📝 ブログ
+│       ├── plugin.json
+│       └── src/
 ├── projects/               # プロジェクトデータ（実行時に自動生成）
 │   └── {project-name}/
 │       ├── site_data.json  # ユーザー入力データ
@@ -59,6 +69,7 @@ aiseed-web-creator/
 │       ├── history.json    # 操作履歴
 │       └── output/         # 生成された HTML/CSS/JS
 ├── docs/                   # ドキュメント
+├── packaging/              # バイナリビルド設定
 ├── requirements.txt        # Python依存パッケージ
 ├── pyproject.toml          # プロジェクトメタデータ
 └── .gitignore
@@ -83,26 +94,87 @@ aiseed-web-creator/
 
 **フォーム動的生成の流れ:**
 1. テンプレートの `data_sections` を読み取り
-2. `type: "fields"` → 固定フィールド群を生成
-3. `type: "list"` → リスト型UI（追加/編集/削除ダイアログ）を生成
-4. フィールドの `type` に応じてウィジェット生成:
+2. プラグインの `data_sections` をマージ
+3. `type: "fields"` → 固定フィールド群を生成
+4. `type: "list"` → リスト型UI（追加/編集/削除ダイアログ）を生成
+5. フィールドの `type` に応じてウィジェット生成:
    - `(default)` → TextField
    - `checkbox` → Checkbox
    - `date` → TextField + DatePicker
    - `datetime` → TextField + DatePicker + 時刻
    - `markdown` → TextField(大) + プレビュートグル
+   - `image` → digiKam ブラウザ連携 + プレビュー
    - `choices` → Dropdown
 
-### 2. Claude Agent SDK 連携
+### 2. プラグインシステム
+
+テンプレートに依存しない共通機能をプラグインとして提供します。
+
+```
+plugins/{plugin-id}/
+├── plugin.json          # メタデータ + data_sections + settings + instructions
+└── src/                 # Claude が参考にするリファレンスコード
+    ├── component.html   # HTML/CSSテンプレート
+    └── script.js        # JavaScript
+```
+
+**プラグインローダーの流れ:**
+1. `plugins/` 内の全 `plugin.json` を読み込み
+2. `data_sections` をテンプレートのセクションにマージ → データタブに表示
+3. `settings` をプラグイン設定UIに表示
+4. ビルド時に `instructions` をシステムプロンプトに注入
+5. `src/` のコードを Claude が読んで参考にする
+
+**現在のプラグイン:**
+
+| プラグイン | data_sections | 特殊機能 |
+|-----------|---------------|----------|
+| 📸 フォトギャラリー | gallery, collections | digiKam一括インポート |
+| 📝 ブログ | blog | WordPress XMLインポート |
+
+### 3. digiKam 連携
+
+digiKam の SQLite データベースを直接読み込み、写真をサイトに活用します。
+
+```
+digiKam DB (SQLite)
+    │
+    ▼
+digiKam ブラウザ（Flet GUI）
+    ├── アルバム一覧
+    ├── タグフィルタ
+    ├── レーティングフィルタ
+    └── 写真プレビュー
+         │
+    ユーザーが選択
+         │
+         ▼
+    WebP 自動変換（Pillow）
+         │
+         ▼
+    output/images/{name}.webp
+```
+
+- **単体選択**: `image` タイプのフィールドで1枚選択
+- **複数選択**: `"multiple": true` で複数枚選択
+- **一括インポート**: リスト型セクションの `image` フィールドに対して digiKam から一括登録
+
+### 4. Claude Agent SDK 連携
 
 ビルド時に Claude Agent SDK を使用してサイトを自律生成します。
 
 ```
 ユーザー ──[生成ボタン]──> build_system_prompt() でプロンプト構築
                                 │
+                                ├── テンプレートの system_prompt_context
+                                ├── ページ構成
+                                ├── WPテーマ参照（任意）
+                                ├── SEO 設定
+                                └── プラグインの instructions
+                                │
                                 ▼
                         ClaudeSDKClient
-                         ├── system_prompt（テンプレートのコンテキスト含む）
+                         ├── system_prompt
                          ├── allowed_tools（Read/Write/Edit/Bash + MCP）
                          ├── permission_mode: "acceptEdits"
                          └── max_turns: 40
@@ -115,7 +187,7 @@ aiseed-web-creator/
                          └── log_action → 操作記録
 ```
 
-### 3. MCP Server (aiseed)
+### 5. MCP Server (aiseed)
 
 プロジェクトごとに MCP サーバーを生成し、Claude にプロジェクトデータへのアクセス手段を提供します。
 
@@ -126,71 +198,61 @@ aiseed-web-creator/
 | `save_deploy_config` | デプロイ設定の保存 |
 | `log_action` | 操作履歴の記録 |
 
-### 4. Cloudflare Pages デプロイ
+### 6. デプロイ
 
-Cloudflare Pages API v4 を直接呼び出してデプロイします。
+3つの方式に対応:
 
-```
-デプロイフロー:
-1. プロジェクト存在確認 (GET /pages/projects/{name})
-2. 未作成なら作成 (POST /pages/projects)
-3. output/ 以下の全ファイルをアップロード (POST /pages/projects/{name}/deployments)
-4. デプロイURL を表示
-```
+| 方式 | 実装 | 用途 |
+|------|------|------|
+| Cloudflare Pages | CF API v4 直接呼び出し | 無料CDN、推奨 |
+| SSH (rsync) | subprocess で rsync 実行 | VPS、さくらサーバー等 |
+| FTP | ftplib | レンタルサーバー |
 
-### 5. WordPress テーマ参照
+### 7. WordPress テーマ参照
 
 WordPress.org の Theme API を使い、デザインの参考テーマを検索・選択できます。
-
-```
-WordPress.org API
-    │
-    ▼
-テーマ検索 → スクリーンショット表示 → ユーザーが選択
-    │
-    ▼
-wp_theme_ref として site_data.json に保存
-    │
-    ▼
-build_system_prompt() で Claude への参照情報として注入
-```
 
 **重要:** WordPress 自体は使用しません。テーマのデザイン方向性のみ参考にします。
 
 ## データフロー
 
 ```
-[テンプレートJSON] ──読込──> [GUI フォーム生成]
-                                │
-                           ユーザー入力
-                                │
-                                ▼
-                         [site_data.json] ──保存──> [プロジェクトディレクトリ]
-                                │
-                           生成ボタン
-                                │
-                                ▼
-                     [system_prompt 構築]
-                      ├── テンプレートのコンテキスト
-                      ├── ページ構成
-                      └── WPテーマ参照（任意）
-                                │
-                                ▼
-                     [Claude Agent SDK]
-                      ├── MCP: get_site_data
-                      ├── Write: HTML/CSS/JS
-                      └── log_action: 履歴
-                                │
-                                ▼
-                         [output/ ディレクトリ]
-                          ├── index.html
-                          ├── css/style.css
-                          └── (各ページ)
-                                │
-                    ┌───────────┴───────────┐
-                    ▼                       ▼
-              [ローカルプレビュー]     [CF Pages デプロイ]
-              http://localhost:8080    https://{name}.pages.dev
+[テンプレートJSON]──┐
+                    ├──読込──> [GUI フォーム生成]
+[プラグインJSON]───┘              │
+                            ユーザー入力
+                            + digiKam 画像選択
+                                 │
+                                 ▼
+                          [site_data.json]
+                                 │
+                            生成ボタン
+                                 │
+                                 ▼
+                      [system_prompt 構築]
+                       ├── テンプレートのコンテキスト
+                       ├── プラグインの instructions
+                       ├── ページ構成
+                       ├── WPテーマ参照（任意）
+                       └── SEO 設定
+                                 │
+                                 ▼
+                      [Claude Agent SDK]
+                       ├── MCP: get_site_data
+                       ├── Write: HTML/CSS/JS
+                       └── log_action: 履歴
+                                 │
+                                 ▼
+                          [output/ ディレクトリ]
+                           ├── index.html
+                           ├── css/style.css
+                           ├── images/*.webp
+                           └── (各ページ)
+                                 │
+                     ┌───────────┴───────────┐
+                     ▼                       ▼
+              [ローカルプレビュー]     [デプロイ]
+              http://localhost:8080    CF / SSH / FTP
 ```
 
 ## 技術スタック
@@ -200,8 +262,9 @@ build_system_prompt() で Claude への参照情報として注入
 | GUI | Flet (Flutter for Python) | クロスプラットフォーム UI |
 | AI | Claude Agent SDK | サイト自律生成 |
 | ツール連携 | MCP (Model Context Protocol) | Claude にデータアクセス提供 |
+| 画像管理 | digiKam + Pillow | 写真選択・WebP変換 |
 | HTTP | requests | WP API / CF API 呼び出し |
-| デプロイ | Cloudflare Pages API | 静的サイトホスティング |
+| デプロイ | Cloudflare Pages API / rsync / ftplib | 静的サイトホスティング |
 | 出力 | pure HTML/CSS/JS | フレームワーク非依存 |
 
 ## セキュリティ考慮事項
@@ -210,3 +273,4 @@ build_system_prompt() で Claude への参照情報として注入
 - **Claude 認証**: `claude login` による OAuth（API Key 不要）
 - **MCP permission_mode**: `acceptEdits`（ファイル編集は許可、その他は確認）
 - **出力ファイル**: プロジェクトディレクトリ内に限定
+- **プラグイン API キー**: `plugin_config.json` に保存（`.gitignore` 対象）
