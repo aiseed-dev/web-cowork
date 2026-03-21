@@ -25,14 +25,7 @@ from generators import generate_sitemap, generate_feed, sync_to_hub, generate_qr
 from cloudflare_r2 import upload_images_to_r2
 from wordpress_import import import_wordpress_xml
 from mcp_server import create_tools, build_system_prompt
-
-_EXTRACTED_MODULES_NOTE = True  # 以下のモジュールに分割済み:
-# image_utils.py      — グローバル変数, load_json, save_json, optimize_image, list_templates
-# digikam_dialog.py   — open_digikam_browser (digiKam ブラウザUI)
-# generators.py       — generate_sitemap, generate_feed, sync_to_hub, generate_qr_codes
-# cloudflare_r2.py    — upload_images_to_r2
-# wordpress_import.py — import_wordpress_xml
-# mcp_server.py       — create_tools, build_system_prompt
+from admin_dashboard import build_admin_tab
 
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1532,16 +1525,19 @@ def main(page: ft.Page):
                 border=ft.Border.all(1,theme["border"]),width=600),
         ],horizontal_alignment=ft.CrossAxisAlignment.CENTER,scroll=ft.ScrollMode.AUTO),expand=True,padding=ft.Padding.all(20))
 
+        # ── 管理タブ ──
+        tab_admin=build_admin_tab(page,theme,proj_dir,data,add_log)
+
         # ── Tabs ──
         tab_bar=ft.TabBar(
-            tabs=[ft.Tab(label="📋 データ"),ft.Tab(label="⚡ ビルド"),ft.Tab(label="☁️ デプロイ")],
+            tabs=[ft.Tab(label="📋 データ"),ft.Tab(label="⚡ ビルド"),ft.Tab(label="☁️ デプロイ"),ft.Tab(label="📊 管理")],
             label_color=theme["accent"],unselected_label_color=theme["text2"],
             indicator_color=theme["accent"],divider_color=theme["border"],
             label_padding=ft.Padding.symmetric(horizontal=16,vertical=8),
             label_text_style=ft.TextStyle(size=13,weight=ft.FontWeight.W_600))
-        tab_view=ft.TabBarView(controls=[tab_data,tab_build,tab_deploy],expand=True)
+        tab_view=ft.TabBarView(controls=[tab_data,tab_build,tab_deploy,tab_admin],expand=True)
         tabs=ft.Tabs(selected_index=initial_tab,animation_duration=200,
-            content=ft.Column([tab_bar,tab_view],expand=True),length=3,expand=True)
+            content=ft.Column([tab_bar,tab_view],expand=True),length=4,expand=True)
 
         header=ft.Container(content=ft.Row([
             ft.Row([
