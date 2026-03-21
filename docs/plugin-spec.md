@@ -25,6 +25,14 @@ aiseed のプラグインは **Claude が コードを読んで組み込む** �
     "api_keys": ["string（必要なAPIキーの名前）"],
     "infrastructure": ["string（必要なインフラ）"]
   },
+  "data_sections": [
+    {
+      "id": "string（セクションID）",
+      "title": "string（表示名）",
+      "type": "fields | list",
+      "fields": ["（テンプレートの data_sections と同じ形式）"]
+    }
+  ],
   "settings": [
     {
       "key": "string",
@@ -47,12 +55,31 @@ aiseed のプラグインは **Claude が コードを読んで組み込む** �
 | `repository` | ソースコードのGitHubリポジトリ |
 | `requires.api_keys` | ユーザーが設定するAPIキーの一覧 |
 | `requires.infrastructure` | 必要なインフラ（cloudflare-workers, supabase 等） |
+| `data_sections` | プラグインが追加するデータセクション（任意）。テンプレートの data_sections と同じ形式で、エディタUIに自動追加される |
 | `settings` | ユーザーが設定する項目（UIで自動生成される） |
 | `instructions` | Claudeがプラグインを組み込む際に読む指示 |
 
 ## リポジトリ構成例
 
 各プラグインは独立したリポジトリとして開発します。
+
+### data_sections 付き（フォトギャラリー）
+
+digiKam 連携でデータセクションを持つプラグインの例です。
+
+```
+aiseed-plugin-photo-gallery/
+├── plugin.json
+├── README.md
+└── src/
+    ├── gallery-grid.html  # グリッドレイアウト
+    ├── lightbox.html      # ライトボックス
+    └── tag-filter.js      # タグフィルタ + ライトボックス制御
+```
+
+`data_sections` を持つプラグインは、有効化するとエディタUIにデータ入力セクションが追加されます。
+フォトギャラリーの場合、「ギャラリー」リストセクションと「コレクション」リストセクションが追加され、
+digiKam 一括インポートボタンでメタデータ付きの写真を一括登録できます。
 
 ### フロントエンドのみ（Google Maps）
 

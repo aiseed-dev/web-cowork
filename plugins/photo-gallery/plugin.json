@@ -1,0 +1,49 @@
+{
+  "plugin_name": "フォトギャラリー",
+  "plugin_id": "photo-gallery",
+  "icon": "📸",
+  "description": "digiKam 連携のInstagram風フォトギャラリー。タグフィルタ、ライトボックス、フィーチャー写真を任意のテンプレートに追加",
+  "repository": "https://github.com/aiseed-lab/aiseed-plugin-photo-gallery",
+  "requires": {
+    "api_keys": [],
+    "infrastructure": []
+  },
+  "data_sections": [
+    {
+      "id": "gallery",
+      "title": "フォトギャラリー",
+      "type": "list",
+      "item_label_key": "caption",
+      "item_subtitle_template": "{tags}",
+      "fields": [
+        {"key": "photo", "label": "写真", "type": "image"},
+        {"key": "caption", "label": "キャプション", "hint": "digiKam のキャプションが自動で入ります"},
+        {"key": "tags", "label": "タグ", "hint": "カンマ区切り（digiKam のタグが自動で入ります）"},
+        {"key": "date", "label": "撮影日", "type": "date"},
+        {"key": "rating", "label": "評価", "choices": ["★★★★★", "★★★★", "★★★", "★★", "★", "なし"]}
+      ]
+    },
+    {
+      "id": "gallery_collections",
+      "title": "コレクション（アルバム）",
+      "type": "list",
+      "item_label_key": "title",
+      "item_subtitle_template": "{description}",
+      "fields": [
+        {"key": "title", "label": "コレクション名", "hint": "例: 夏野菜 2026"},
+        {"key": "cover", "label": "カバー写真", "type": "image"},
+        {"key": "photos", "label": "写真（複数）", "type": "image", "multiple": true},
+        {"key": "description", "label": "説明", "multiline": true}
+      ]
+    }
+  ],
+  "settings": [
+    {"key": "layout", "label": "レイアウト", "type": "dropdown",
+     "choices": ["グリッド（3列）", "グリッド（4列）", "Masonry"], "default": "グリッド（3列）"},
+    {"key": "lightbox", "label": "ライトボックス", "type": "checkbox", "default": true},
+    {"key": "tag_filter", "label": "タグフィルタ表示", "type": "checkbox", "default": true},
+    {"key": "featured_section", "label": "フィーチャー写真（★3以上）をトップに表示", "type": "checkbox", "default": true},
+    {"key": "page_filename", "label": "ギャラリーページのファイル名", "type": "text", "default": "gallery.html"}
+  ],
+  "instructions": "src/ のコードを参考に、サイトにフォトギャラリー機能を組み込んでください。\n\n## 組み込み手順\n1. settings.page_filename のページを新規作成（既存ナビにリンク追加）\n2. src/gallery-grid.html のグリッドレイアウトを実装\n3. src/lightbox.html のライトボックスを実装（settings.lightbox が true の場合）\n4. src/tag-filter.js のタグフィルタを実装（settings.tag_filter が true の場合）\n5. settings.featured_section が true なら、★3以上の写真をトップページにスライダーで追加\n6. CSS はサイトのテーマカラーに合わせて調整\n\n## データ構造\n- site_data.gallery: 写真リスト（photo, caption, tags, date, rating）\n- site_data.gallery_collections: コレクションリスト\n- 画像パスは images/xxx.webp、サムネイルは images/thumbs/xxx.webp\n\n## タグフィルタの仕組み\n- gallery 内の全 tags を集約してユニークなタグ一覧を生成\n- 「すべて」ボタンを先頭に配置\n- クリックで data-tags 属性によるフィルタリング（vanilla JS）\n\n## ライトボックスの仕様\n- Pure CSS + vanilla JS（外部ライブラリ不要）\n- 背景暗転、写真を中央に大きく表示\n- キャプション・タグ・評価を写真下に\n- ← → キーとボタンでナビゲーション\n- ESC または背景クリックで閉じる\n\n## レスポンシブ\n- モバイル: 2列グリッド\n- タブレット: 3列\n- デスクトップ: settings.layout に従う"
+}
