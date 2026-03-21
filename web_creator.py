@@ -317,6 +317,134 @@ def generate_sitemap(output_dir: Path, site_url: str, pages: list, blog_posts: l
     robots = f"User-agent: *\nAllow: /\nSitemap: {site_url}/sitemap.xml\n"
     (output_dir / "robots.txt").write_text(robots, "utf-8")
 
+# ── 構造化フィード生成 ──
+def generate_feed(output_dir: Path, site_url: str, data: dict):
+    """サイトの構造化データを feed.json として出力。
+    aiseed ハブAPIへの同期やサードパーティ連携に使用。
+    Returns: feed dict"""
+    if not site_url:
+        return {}
+    site_url = site_url.rstrip("/")
+    now = datetime.now().strftime("%Y-%m-%dT%H:%M:%S+09:00")
+
+    site = data.get("site", {})
+    feed = {
+        "_aiseed": {
+            "version": "1.0",
+            "generated": now,
+            "generator": "aiseed-web-creator",
+        },
+        "site": {
+            "url": site_url,
+            "name": site.get("name", ""),
+            "description": site.get("description", ""),
+            "language": "ja",
+        },
+        "pages": [],
+        "events": [],
+        "blog": [],
+        "business": {},
+    }
+
+    # ── ページ一覧 ──
+    for p in data.get("pages", []):
+        fn = p.get("filename", "index.html")
+        feed["pages"].append({
+            "url": f"{site_url}/{fn}" if fn != "index.html" else f"{site_url}/",
+            "title": p.get("title", ""),
+            "description": p.get("description", ""),
+        })
+
+    # ── イベント（event-calendar プラグイン） ──
+    for ev in data.get("events", []):
+        if ev.get("status") not in ("公開", "満員"):
+            continue
+        feed["events"].append({
+            "title": ev.get("title", ""),
+            "slug": ev.get("slug", ""),
+            "url": f"{site_url}/events/{ev.get('slug', '')}.html",
+            "date": ev.get("date", ""),
+            "date_end": ev.get("date_end", ""),
+            "time_start": ev.get("time_start", ""),
+            "time_end": ev.get("time_end", ""),
+            "category": ev.get("category", ""),
+            "location": ev.get("location", ""),
+            "location_url": ev.get("location_url", ""),
+            "description": ev.get("description", "")[:500],
+            "capacity": ev.get("capacity", ""),
+            "price": ev.get("price", ""),
+            "booking_url": ev.get("booking_url", ""),
+            "status": ev.get("status", ""),
+            "thumbnail": f"{site_url}/{ev['thumbnail']}" if ev.get("thumbnail") else "",
+        })
+
+    # ── ブログ記事（blog プラグイン） ──
+    for post in data.get("blog", []):
+        if post.get("status") != "publish":
+            continue
+        feed["blog"].append({
+            "title": post.get("title", ""),
+            "slug": post.get("slug", ""),
+            "url": f"{site_url}/blog/{post.get('slug', '')}.html",
+            "date": post.get("date", ""),
+            "category": post.get("category", ""),
+            "tags": post.get("tags", ""),
+            "excerpt": post.get("excerpt", "")[:300],
+            "thumbnail": f"{site_url}/{post['thumbnail']}" if post.get("thumbnail") else "",
+        })
+
+    # ── ビジネス情報（テンプレートの data_sections から） ──
+    for key in ("business", "shop", "farm", "company", "profile"):
+        if key in data and isinstance(data[key], dict):
+            feed["business"].update(data[key])
+            break
+
+    # 空セクションを除去
+    feed = {k: v for k, v in feed.items() if v}
+    feed["_aiseed"] = {
+        "version": "1.0",
+        "generated": now,
+        "generator": "aiseed-web-creator",
+    }
+
+    (output_dir / "feed.json").write_text(
+        json.dumps(feed, ensure_ascii=False, indent=2), "utf-8")
+    return feed
+
+
+def sync_to_hub(feed: dict, hub_url: str, site_token: str, log_fn=None):
+    """feed.json の内容を aiseed ハブAPIに同期。
+    Returns: (success: bool, message: str)"""
+    if not hub_url or not site_token:
+        return False, "ハブURLまたはサイトトークンが未設定です"
+    try:
+        headers = {
+            "Authorization": f"Bearer {site_token}",
+            "Content-Type": "application/json",
+        }
+        r = requests.post(
+            f"{hub_url.rstrip('/')}/api/v1/sites/sync",
+            headers=headers,
+            json=feed,
+            timeout=30,
+        )
+        if r.ok:
+            msg = f"ハブに同期しました（{len(feed.get('events', []))}イベント, {len(feed.get('blog', []))}記事）"
+            if log_fn:
+                log_fn(msg)
+            return True, msg
+        else:
+            msg = f"ハブ同期エラー: {r.status_code} {r.text[:200]}"
+            if log_fn:
+                log_fn(msg)
+            return False, msg
+    except Exception as ex:
+        msg = f"ハブ接続エラー: {ex}"
+        if log_fn:
+            log_fn(msg)
+        return False, msg
+
+
 # ── QRコード生成 ──
 def generate_qr_codes(output_dir: Path, site_url: str, site_name: str = ""):
     """商品・値札・チラシ用のQRコードを生成。
@@ -1359,11 +1487,13 @@ def main(page: ft.Page):
                                 if msg.num_turns: p.append(f"{msg.num_turns}ターン")
                                 if p: add_log(f"📊 {' / '.join(p)}",theme["text2"])
                     add_log("✅ 完了",theme["green"])
-                    # サイトマップ自動生成
+                    # サイトマップ・フィード自動生成
                     site_url=data.get("site",{}).get("url","")
                     if site_url:
                         generate_sitemap(output_dir,site_url,data.get("pages",[]),data.get("blog",[]))
                         add_log("📋 sitemap.xml / robots.txt 生成",theme["text2"])
+                        generate_feed(output_dir,site_url,data)
+                        add_log("📡 feed.json 生成",theme["text2"])
                 except ImportError: add_log("❌ claude-agent-sdk未インストール","#ef4444")
                 except Exception as ex: add_log(f"❌ {ex}","#ef4444")
                 finally: is_building=False; build_prog.visible=False; page.update()
@@ -1722,6 +1852,32 @@ def main(page: ft.Page):
                 page.update()
             threading.Thread(target=_r,daemon=True).start()
 
+        def _sync_hub_if_enabled():
+            """デプロイ後、同意がある場合にハブへ同期"""
+            pc = load_json(proj_dir / "config.json", {})
+            if not pc.get("hub_sync_enabled"):
+                return
+            hub_url = pc.get("hub_url", "").strip()
+            site_token = pc.get("hub_site_token", "").strip()
+            if not hub_url or not site_token:
+                return
+            # feed.json を読み込んで送信
+            feed_path = output_dir / "feed.json"
+            if not feed_path.exists():
+                site_url = data.get("site", {}).get("url", "")
+                if site_url:
+                    generate_feed(output_dir, site_url, data)
+            if feed_path.exists():
+                try:
+                    feed = json.loads(feed_path.read_text("utf-8"))
+                    ok, msg = sync_to_hub(feed, hub_url, site_token)
+                    if ok:
+                        add_log(f"📡 {msg}", theme["green"])
+                    else:
+                        add_log(f"📡 {msg}", "#eab308")
+                except Exception as ex:
+                    add_log(f"📡 ハブ同期エラー: {ex}", "#eab308")
+
         def deploy(e):
             method=deploy_method.value
             pc=load_json(proj_dir/"config.json",{})
@@ -1730,6 +1886,8 @@ def main(page: ft.Page):
             if "Cloudflare" in method: _deploy_cf()
             elif method=="SSH (rsync)": _deploy_ssh()
             elif method=="FTP / FTPS": _deploy_ftp()
+            # デプロイ後にハブ同期
+            threading.Thread(target=_sync_hub_if_enabled, daemon=True).start()
 
         # -- Method panels --
         # Cloudflare: セットアップガイド付き
@@ -1994,6 +2152,109 @@ def main(page: ft.Page):
             ft.Row(controls=[qr_preview], scroll=ft.ScrollMode.AUTO),
         ], spacing=6), padding=ft.Padding.only(top=8))
 
+        # ── aiseed ハブ連携セクション ──
+        hub_enable = ft.Checkbox(
+            label="aiseed ネットワークにデータを共有する",
+            value=proj_config.get("hub_sync_enabled", False),
+            check_color="white", active_color=theme["accent"],
+            label_style=ft.TextStyle(color=theme["text"], size=13))
+        hub_url_field = _field("ハブURL", proj_config.get("hub_url", "https://hub.aiseed.dev"),
+                               "aiseed ハブサーバーのURL")
+        hub_token_field = ft.TextField(
+            label="サイトトークン", value=proj_config.get("hub_site_token", ""),
+            hint_text="ハブ管理画面で発行されたトークンを貼り付け",
+            password=True, can_reveal_password=True,
+            border_color=theme["border"], focused_border_color=theme["accent"],
+            bgcolor=theme["surface"], text_style=ft.TextStyle(color=theme["text"], size=13),
+            label_style=ft.TextStyle(color=theme["text2"], size=12), border_radius=8,
+            content_padding=ft.Padding.symmetric(horizontal=12, vertical=10))
+        hub_status = ft.Text("", size=11, color=theme["text2"])
+        hub_detail = ft.Column(spacing=8)
+
+        def _toggle_hub(e):
+            hub_detail.controls.clear()
+            if hub_enable.value:
+                hub_detail.controls.extend([hub_url_field, hub_token_field])
+            page.update()
+
+        hub_enable.on_change = _toggle_hub
+        if hub_enable.value:
+            hub_detail.controls.extend([hub_url_field, hub_token_field])
+
+        def _save_hub(e):
+            pc = load_json(proj_dir / "config.json", {})
+            pc["hub_sync_enabled"] = hub_enable.value
+            pc["hub_url"] = hub_url_field.value.strip()
+            pc["hub_site_token"] = hub_token_field.value.strip()
+            save_json(proj_dir / "config.json", pc)
+            if hub_enable.value:
+                hub_status.value = "設定を保存しました。次回デプロイ時にハブへ同期します。"
+                hub_status.color = theme["accent"]
+            else:
+                hub_status.value = "ハブ同期を無効にしました"
+                hub_status.color = theme["text2"]
+            page.update()
+
+        def _test_hub(e):
+            hub_url = hub_url_field.value.strip()
+            token = hub_token_field.value.strip()
+            if not hub_url or not token:
+                hub_status.value = "ハブURLとサイトトークンを入力してください"
+                hub_status.color = "#e57373"
+                page.update()
+                return
+            hub_status.value = "接続テスト中..."
+            hub_status.color = theme["text2"]
+            page.update()
+            def _t():
+                try:
+                    r = requests.get(f"{hub_url.rstrip('/')}/api/v1/ping",
+                                     headers={"Authorization": f"Bearer {token}"},
+                                     timeout=10)
+                    if r.ok:
+                        hub_status.value = "接続OK"
+                        hub_status.color = theme["green"]
+                    else:
+                        hub_status.value = f"接続エラー: {r.status_code}"
+                        hub_status.color = "#e57373"
+                except Exception as ex:
+                    hub_status.value = f"接続エラー: {ex}"
+                    hub_status.color = "#e57373"
+                page.update()
+            threading.Thread(target=_t, daemon=True).start()
+
+        hub_section = ft.Container(content=ft.Column([
+            ft.Divider(color=theme["border"]),
+            ft.Row([ft.Icon(ft.Icons.HUB, color=theme["accent"], size=20),
+                    ft.Text("aiseed ネットワーク", size=13, weight=ft.FontWeight.W_600,
+                            color=theme["text"])], spacing=6),
+            ft.Text("あなたのサイトのイベント・ブログ・ビジネス情報を aiseed ハブに共有できます。\n"
+                     "共有されたデータは、自治体ポータル・観光サイト・地域メディアなどの\n"
+                     "連携パートナーがAPIを通じて利用できます（あなたのサイトへの集客につながります）。",
+                     size=12, color=theme["text2"]),
+            ft.Container(content=ft.Column([
+                ft.Text("共有されるデータ:", size=11, weight=ft.FontWeight.W_600, color=theme["text"]),
+                ft.Text("・イベント情報（タイトル・日時・場所・カテゴリ）\n"
+                         "・ブログ記事（タイトル・日付・抜粋）\n"
+                         "・ビジネス基本情報（名前・住所・連絡先）\n"
+                         "・サイトマップ（ページ一覧）",
+                         size=11, color=theme["text2"]),
+                ft.Text("※ 個人情報・パスワード・APIトークンなどは一切共有されません。\n"
+                         "※ いつでもチェックを外して共有を停止できます。",
+                         size=11, color=theme["text2"], italic=True),
+            ], spacing=4), bgcolor=theme["dark"], border_radius=8,
+                padding=ft.Padding.all(12), border=ft.Border.all(1, theme["border"])),
+            hub_enable,
+            hub_detail,
+            ft.Row([
+                ft.Button(content=ft.Text("保存"), bgcolor=theme["accent"], color="white",
+                          height=36, on_click=_save_hub),
+                ft.Button(content=ft.Text("接続テスト"), bgcolor=theme["surface"],
+                          color=theme["text"], height=36, on_click=_test_hub),
+            ], spacing=8),
+            hub_status,
+        ], spacing=6), padding=ft.Padding.only(top=8))
+
         tab_deploy=ft.Container(content=ft.Column([
             ft.Container(content=ft.Column([
                 ft.Row([ft.Icon(icon=ft.Icons.CLOUD_UPLOAD,color=theme["accent"],size=28),
@@ -2007,6 +2268,7 @@ def main(page: ft.Page):
                     ft.Button(content=ft.Text("HTMLを開く"),bgcolor=theme["surface"],color=theme["text"],height=44,
                         on_click=lambda e:webbrowser.open(f"http://localhost:8080") if site_file.exists() else None)],spacing=12),
                 ft.Container(height=8),d_result,
+                hub_section,
                 qr_section,
                 dk_section,
             ],spacing=10),bgcolor=theme["surface"],border_radius=12,padding=ft.Padding.all(24),
