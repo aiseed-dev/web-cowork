@@ -2154,7 +2154,7 @@ def main(page: ft.Page):
 
         # ── aiseed ハブ連携セクション ──
         hub_enable = ft.Checkbox(
-            label="aiseed ネットワークにデータを共有する",
+            label="aiseed アプリでサイトを紹介してもらう",
             value=proj_config.get("hub_sync_enabled", False),
             check_color="white", active_color=theme["accent"],
             label_style=ft.TextStyle(color=theme["text"], size=13))
@@ -2188,10 +2188,10 @@ def main(page: ft.Page):
             pc["hub_site_token"] = hub_token_field.value.strip()
             save_json(proj_dir / "config.json", pc)
             if hub_enable.value:
-                hub_status.value = "設定を保存しました。次回デプロイ時にハブへ同期します。"
+                hub_status.value = "保存しました。デプロイ時に aiseed へ情報が送られます。"
                 hub_status.color = theme["accent"]
             else:
-                hub_status.value = "ハブ同期を無効にしました"
+                hub_status.value = "紹介を停止しました"
                 hub_status.color = theme["text2"]
             page.update()
 
@@ -2225,22 +2225,20 @@ def main(page: ft.Page):
 
         hub_section = ft.Container(content=ft.Column([
             ft.Divider(color=theme["border"]),
-            ft.Row([ft.Icon(ft.Icons.HUB, color=theme["accent"], size=20),
-                    ft.Text("aiseed ネットワーク", size=13, weight=ft.FontWeight.W_600,
+            ft.Row([ft.Icon(ft.Icons.STOREFRONT, color=theme["accent"], size=20),
+                    ft.Text("aiseed で紹介", size=13, weight=ft.FontWeight.W_600,
                             color=theme["text"])], spacing=6),
-            ft.Text("あなたのサイトのイベント・ブログ・ビジネス情報を aiseed ハブに共有できます。\n"
-                     "共有されたデータは、自治体ポータル・観光サイト・地域メディアなどの\n"
-                     "連携パートナーがAPIを通じて利用できます（あなたのサイトへの集客につながります）。",
+            ft.Text("aiseed アプリであなたのサイトを紹介できます。\n"
+                     "イベントや新着情報が aiseed の地域ページに掲載され、\n"
+                     "お客さんがあなたのサイトを見つけやすくなります。",
                      size=12, color=theme["text2"]),
             ft.Container(content=ft.Column([
-                ft.Text("共有されるデータ:", size=11, weight=ft.FontWeight.W_600, color=theme["text"]),
-                ft.Text("・イベント情報（タイトル・日時・場所・カテゴリ）\n"
-                         "・ブログ記事（タイトル・日付・抜粋）\n"
-                         "・ビジネス基本情報（名前・住所・連絡先）\n"
-                         "・サイトマップ（ページ一覧）",
+                ft.Text("紹介される情報:", size=11, weight=ft.FontWeight.W_600, color=theme["text"]),
+                ft.Text("・イベント（いちご狩り体験、直売会 など）\n"
+                         "・ブログ記事の新着情報\n"
+                         "・お店・農園の基本情報",
                          size=11, color=theme["text2"]),
-                ft.Text("※ 個人情報・パスワード・APIトークンなどは一切共有されません。\n"
-                         "※ いつでもチェックを外して共有を停止できます。",
+                ft.Text("※ いつでもやめられます。パスワード等は送信されません。",
                          size=11, color=theme["text2"], italic=True),
             ], spacing=4), bgcolor=theme["dark"], border_radius=8,
                 padding=ft.Padding.all(12), border=ft.Border.all(1, theme["border"])),
