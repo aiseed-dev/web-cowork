@@ -1,28 +1,23 @@
 # aiseed web creator — macOS インストールガイド
 
-## かんたんセットアップ
+## DMG からインストール（推奨）
 
-### 1. Homebrew で前提ツールをインストール
+### 1. aiseed web creator をインストール
+
+1. [GitHub Releases](https://github.com/aiseed-lab/aiseed-web-creator/releases) から最新の DMG をダウンロード
+2. DMG を開いて `aiseed web creator.app` を `Applications` フォルダにドラッグ
+3. Applications から起動（署名・公証済みのため Gatekeeper 警告は表示されません）
+
+### 2. digiKam をインストール（写真管理）
+
+[digikam.org/download](https://www.digikam.org/download/) から macOS 用 DMG をダウンロード。
+
+### 3. Claude CLI をインストール
 
 ```bash
 # Homebrew がなければ先にインストール
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
-# Python 3.10+ をインストール（すでに入っていれば不要）
-brew install python@3.12
-```
-
-### 2. digiKam をインストール（写真管理）
-
-```bash
-brew install --cask digikam
-```
-
-または [digikam.org/download](https://www.digikam.org/download/) から macOS 用 DMG をダウンロード。
-
-### 3. Claude CLI をインストール
-
-```bash
 # npm でインストール
 brew install node   # Node.js がなければ
 npm install -g @anthropic-ai/claude-code
@@ -31,7 +26,17 @@ npm install -g @anthropic-ai/claude-code
 claude login
 ```
 
-### 4. aiseed web creator をセットアップ
+---
+
+## ソースからセットアップ（開発者向け）
+
+### 1. 前提ツールをインストール
+
+```bash
+brew install python@3.12
+```
+
+### 2. aiseed web creator をセットアップ
 
 ```bash
 # リポジトリをクローン
@@ -46,10 +51,9 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 5. 起動
+### 3. 起動
 
 ```bash
-cd aiseed-web-creator
 source .venv/bin/activate
 python web_creator.py
 ```
