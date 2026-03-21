@@ -1,7 +1,7 @@
 # プラグイン仕様書
 
 aiseed web creator のプラグインは、Claudeが読んで理解し、サイトに組み込むための**指示書**です。
-各プラグインは独立したリポジトリで開発・配布します。
+プラグインは `plugins/` ディレクトリに配置するだけで、全テンプレートで利用可能です。
 
 ## 設計思想
 
@@ -10,7 +10,7 @@ aiseed のプラグインは **Claude が コードを読んで組み込む** �
 
 - `plugin.json` = Claudeへの指示書（メタデータ + 設定 + 指示）
 - リポジトリ内のコード = Claudeが読んで参考にする実装
-- インストール = Claude がコードを理解してサイトに組み込む
+- インストール = `plugins/` に配置するだけ
 
 ## plugin.json スキーマ
 
@@ -30,6 +30,8 @@ aiseed のプラグインは **Claude が コードを読んで組み込む** �
       "id": "string（セクションID）",
       "title": "string（表示名）",
       "type": "fields | list",
+      "item_label_key": "string（list型の場合）",
+      "item_subtitle_template": "string（list型の場合）",
       "fields": ["（テンプレートの data_sections と同じ形式）"]
     }
   ],
@@ -42,44 +44,80 @@ aiseed のプラグインは **Claude が コードを読んで組み込む** �
       "choices": ["string（dropdownの場合）"]
     }
   ],
+  "imports": [
+    {
+      "id": "string（インポートID）",
+      "label": "string（ボタン表示テキスト）",
+      "icon": "string（絵文字）",
+      "description": "string（説明）",
+      "file_extensions": ["string（対応拡張子）"]
+    }
+  ],
   "instructions": "string（必須・Claudeへの組み込み指示）"
 }
 ```
 
 ### フィールド説明
 
-| フィールド | 説明 |
-|-----------|------|
-| `plugin_name` | UI表示名 |
-| `plugin_id` | 一意の識別子 |
-| `repository` | ソースコードのGitHubリポジトリ |
-| `requires.api_keys` | ユーザーが設定するAPIキーの一覧 |
-| `requires.infrastructure` | 必要なインフラ（cloudflare-workers, supabase 等） |
-| `data_sections` | プラグインが追加するデータセクション（任意）。テンプレートの data_sections と同じ形式で、エディタUIに自動追加される |
-| `settings` | ユーザーが設定する項目（UIで自動生成される） |
-| `instructions` | Claudeがプラグインを組み込む際に読む指示 |
+| フィールド | 必須 | 説明 |
+|-----------|------|------|
+| `plugin_name` | ✅ | UI表示名 |
+| `plugin_id` | ✅ | 一意の識別子 |
+| `icon` | ✅ | 絵文字アイコン |
+| `description` | ✅ | プラグインの説明 |
+| `repository` | ✅ | ソースコードのGitHubリポジトリ |
+| `requires.api_keys` | | ユーザーが設定するAPIキーの一覧 |
+| `requires.infrastructure` | | 必要なインフラ（cloudflare-workers, supabase 等） |
+| `data_sections` | | プラグインが追加するデータセクション。テンプレートの data_sections と同じ形式で、データタブに自動追加される |
+| `settings` | | ユーザーが設定する項目（UIで自動生成される） |
+| `imports` | | ファイルインポート機能の定義 |
+| `instructions` | ✅ | Claudeがプラグインを組み込む際に読む指示 |
 
-## リポジトリ構成例
+## 収録プラグイン
 
-各プラグインは独立したリポジトリとして開発します。
+### 📸 フォトギャラリー (`photo-gallery`)
 
-### data_sections 付き（フォトギャラリー）
-
-digiKam 連携でデータセクションを持つプラグインの例です。
+digiKam 連携のフォトギャラリー。タグフィルタ、ライトボックス、コレクション管理。
 
 ```
-aiseed-plugin-photo-gallery/
+plugins/photo-gallery/
 ├── plugin.json
-├── README.md
 └── src/
     ├── gallery-grid.html  # グリッドレイアウト
     ├── lightbox.html      # ライトボックス
     └── tag-filter.js      # タグフィルタ + ライトボックス制御
 ```
 
-`data_sections` を持つプラグインは、有効化するとエディタUIにデータ入力セクションが追加されます。
-フォトギャラリーの場合、「ギャラリー」リストセクションと「コレクション」リストセクションが追加され、
-digiKam 一括インポートボタンでメタデータ付きの写真を一括登録できます。
+**data_sections:**
+- `gallery` — 写真リスト（画像、タイトル、タグ、説明、撮影日）
+- `collections` — コレクション管理（名前、説明、カバー画像）
+
+**特殊機能:** `image` フィールドを持つため、「digiKam 一括インポート」ボタンが自動表示される。
+
+### 📝 ブログ (`blog`)
+
+本格的なブログ機能。カテゴリ・タグフィルタ、記事個別ページ、WordPress インポート対応。
+
+```
+plugins/blog/
+├── plugin.json
+└── src/
+    ├── blog-list.html   # 記事一覧（カテゴリフィルタ、カードグリッド）
+    └── blog-post.html   # 個別記事（前後ナビ、SNSシェア、タグ）
+```
+
+**data_sections:**
+- `blog` — ブログ記事リスト（タイトル、スラッグ、日付、カテゴリ、タグ、サムネイル、抜粋、本文、ステータス）
+
+**imports:**
+- `wordpress-xml` — WordPress WXR エクスポートファイルから記事を一括インポート
+
+**settings:**
+- `posts_per_page` — 一覧の表示件数
+- `show_date`, `show_category`, `show_tags` — 表示制御
+- `page_filename` — 一覧ページのファイル名
+
+## プラグインの例（将来）
 
 ### フロントエンドのみ（Google Maps）
 
@@ -147,16 +185,6 @@ aiseed-plugin-contact-form/
 
 ### EC・決済（Stripe）
 
-```
-aiseed-plugin-stripe/
-├── plugin.json
-├── README.md
-└── src/
-    ├── checkout.html     # 決済ボタンUI
-    ├── worker.js         # Stripe Checkout Session作成
-    └── webhook.js        # 決済完了Webhook
-```
-
 ```json
 {
   "plugin_name": "Stripe 決済",
@@ -176,56 +204,27 @@ aiseed-plugin-stripe/
 }
 ```
 
-### DB連携（Supabase）
-
-```
-aiseed-plugin-supabase/
-├── plugin.json
-├── README.md
-└── src/
-    ├── client.js         # Supabase JS クライアント
-    ├── auth.html         # ログインUI
-    └── schema.sql        # テーブル定義例
-```
-
-```json
-{
-  "plugin_name": "Supabase 連携",
-  "plugin_id": "supabase",
-  "icon": "🔐",
-  "description": "Supabaseで認証・データベース・ストレージ",
-  "repository": "https://github.com/aiseed-lab/aiseed-plugin-supabase",
-  "requires": {
-    "api_keys": ["SUPABASE_URL", "SUPABASE_ANON_KEY"],
-    "infrastructure": ["supabase"]
-  },
-  "settings": [
-    {"key": "auth_providers", "label": "認証方法", "type": "dropdown",
-     "choices": ["メール/パスワード", "Google", "GitHub"]},
-    {"key": "enable_storage", "label": "ストレージ使用", "type": "checkbox", "default": false}
-  ],
-  "instructions": "src/のコードを参考に、Supabase JS clientをサイトに組み込んでください。schema.sqlをデータベース設計の参考にしてください。"
-}
-```
-
 ## プラグインの使い方（ユーザー視点）
 
 1. プラグインのリポジトリをクローン（または `plugin.json` をダウンロード）
-2. プロジェクトの `plugins/` フォルダに配置
-3. アプリのプラグイン設定でAPIキーや設定を入力
-4. ビルド時にClaudeがプラグインを読み込み、サイトに組み込む
+2. アプリの `plugins/` フォルダに配置
+3. アプリを起動すると、データタブにプラグインのセクションが表示される
+4. プラグイン設定でAPIキーや設定を入力
+5. ビルド時にClaudeがプラグインを読み込み、サイトに組み込む
 
 ```
-my-website/
-├── template.json
-├── site_data.json
+web-creator/
 ├── plugins/
-│   ├── google-maps/
-│   │   └── plugin.json
-│   └── contact-form/
+│   ├── photo-gallery/    # 収録済み
+│   │   ├── plugin.json
+│   │   └── src/
+│   ├── blog/             # 収録済み
+│   │   ├── plugin.json
+│   │   └── src/
+│   └── google-maps/      # ユーザーが追加
 │       └── plugin.json
-├── plugin_config.json    # APIキー・設定値（.gitignore対象）
-└── output/
+├── templates/
+└── projects/
 ```
 
 ## plugin_config.json
@@ -244,16 +243,6 @@ APIキーや設定値はプロジェクト内の `plugin_config.json` に保存�
       "zoom": "15",
       "style": "標準"
     }
-  },
-  "contact-form": {
-    "api_keys": {
-      "RESEND_API_KEY": "re_..."
-    },
-    "settings": {
-      "to_email": "info@example.com",
-      "subject_prefix": "[お問い合わせ]",
-      "fields": "名前・メール・本文"
-    }
   }
 }
 ```
@@ -263,6 +252,7 @@ APIキーや設定値はプロジェクト内の `plugin_config.json` に保存�
 - [ ] `plugin.json` が正しいスキーマに従っている
 - [ ] `README.md` にセットアップ手順を記載
 - [ ] `src/` にClaudeが参考にするコードサンプルがある
+- [ ] `instructions` に Claude への組み込み指示が明確に書かれている
 - [ ] APIキーの取得手順がREADMEに書かれている
 - [ ] インフラ要件（Workers, Supabase等）が明記されている
 - [ ] ライセンスを明記
