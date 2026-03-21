@@ -1,0 +1,60 @@
+{
+  "plugin_name": "イベントカレンダー",
+  "plugin_id": "event-calendar",
+  "icon": "📅",
+  "description": "月間カレンダー＋リスト表示のイベント管理。農業体験・直売会・地域イベントの告知に。Google Calendar連携・iCalエクスポート対応",
+  "repository": "https://github.com/aiseed-lab/aiseed-plugin-event-calendar",
+  "requires": {
+    "api_keys": [
+      {"key": "google_calendar_api_key", "label": "Google Calendar APIキー", "optional": true,
+       "hint": "Google Cloud Console で取得（外部カレンダー読み込み時のみ必要）"}
+    ],
+    "infrastructure": []
+  },
+  "data_sections": [
+    {
+      "id": "events",
+      "title": "イベント",
+      "type": "list",
+      "item_label_key": "title",
+      "item_subtitle_template": "{date} {time_start} — {category}",
+      "fields": [
+        {"key": "title", "label": "イベント名"},
+        {"key": "slug", "label": "スラッグ", "hint": "例: strawberry-picking-2026（URLに使用）"},
+        {"key": "date", "label": "開催日", "type": "date"},
+        {"key": "date_end", "label": "終了日（複数日の場合）", "type": "date", "hint": "1日だけのイベントは空欄でOK"},
+        {"key": "time_start", "label": "開始時刻", "hint": "例: 10:00"},
+        {"key": "time_end", "label": "終了時刻", "hint": "例: 15:00"},
+        {"key": "category", "label": "カテゴリ", "choices": ["体験", "直売", "ワークショップ", "祭り・地域行事", "セミナー", "その他"]},
+        {"key": "location", "label": "場所", "hint": "例: 第2農園ハウス / 道の駅○○"},
+        {"key": "location_url", "label": "地図リンク", "hint": "Google Maps の共有URLを貼り付け"},
+        {"key": "thumbnail", "label": "サムネイル画像", "type": "image"},
+        {"key": "description", "label": "詳細", "type": "markdown"},
+        {"key": "capacity", "label": "定員", "hint": "例: 20名（空欄=制限なし）"},
+        {"key": "price", "label": "参加費", "hint": "例: 1,500円 / 無料"},
+        {"key": "booking_url", "label": "予約・申込URL", "hint": "外部予約フォームやメールアドレス"},
+        {"key": "recurring", "label": "繰り返し", "choices": ["なし", "毎週", "毎月", "毎年"]},
+        {"key": "status", "label": "ステータス", "choices": ["公開", "下書き", "満員", "終了"]}
+      ]
+    }
+  ],
+  "settings": [
+    {"key": "default_view", "label": "デフォルト表示", "type": "dropdown",
+     "choices": ["カレンダー", "リスト"], "default": "カレンダー"},
+    {"key": "show_past_events", "label": "終了したイベントも表示", "type": "checkbox", "default": false},
+    {"key": "ical_export", "label": "iCalダウンロードボタンを表示", "type": "checkbox", "default": true},
+    {"key": "google_calendar_id", "label": "Google Calendar ID（外部読み込み）", "type": "text",
+     "hint": "例: xxxxx@group.calendar.google.com（空欄=使用しない）", "default": ""},
+    {"key": "page_filename", "label": "カレンダーページのファイル名", "type": "text", "default": "events.html"}
+  ],
+  "imports": [
+    {
+      "id": "ical-import",
+      "label": "iCal (.ics) インポート",
+      "icon": "📥",
+      "description": "iCalendar ファイルからイベントを一括インポート（Google Calendar エクスポート等）",
+      "file_extensions": ["ics"]
+    }
+  ],
+  "instructions": "src/ のコードを参考に、サイトにイベントカレンダー機能を組み込んでください。\n\n## 生成するファイル\n1. events.html（settings.page_filename）— カレンダー＋リストの統合ページ\n2. events/{slug}.html — 各イベントの詳細ページ\n3. events/calendar.ics — iCalendar ファイル（settings.ical_export が true の場合）\n\n## カレンダーページ（events.html）\n- src/calendar-grid.html を参考に月間カレンダーを実装\n- src/event-list.html を参考にリスト表示を実装\n- カレンダー / リストの切り替えタブ\n- 前月・次月のナビゲーション（vanilla JS で月を切り替え）\n- カテゴリフィルタボタン\n- 公開ステータスのイベントのみ表示（下書きは非表示）\n- 「満員」のイベントはバッジで表示\n- settings.show_past_events が false の場合、過去のイベントは非表示\n\n## カレンダー表示の仕様\n- 月間グリッド: 7列（日〜土）× 最大6行\n- 各日付セルにイベントのドット or 短縮タイトルを表示\n- イベントのある日をクリックするとその日のイベント一覧を表示\n- カテゴリごとに色分け（体験=緑, 直売=橙, ワークショップ=青, 祭り=赤, セミナー=紫, その他=灰）\n- 今日の日付をハイライト\n- レスポンシブ: モバイルではドット表示、デスクトップでは短縮タイトル表示\n\n## リスト表示の仕様\n- 日付順（新しいものが上）\n- カード形式: サムネイル + タイトル + 日時 + 場所 + カテゴリバッジ + 参加費\n- 「満員」「終了」はグレーアウト + バッジ\n\n## 個別イベントページ（events/{slug}.html）\n- 共通ヘッダー・フッター付き\n- サムネイル画像を大きく表示\n- 日時・場所（地図リンク付き）・定員・参加費を見やすく配置\n- 詳細説明（markdown → HTML）\n- 予約・申込ボタン（booking_url がある場合）\n- 「カレンダーに追加」ボタン（.ics ダウンロード）\n- 前後のイベントへのナビゲーション\n\n## iCalendar 出力（events/calendar.ics）\n- RFC 5545 準拠\n- 公開イベントすべてを含む\n- VEVENT: SUMMARY, DTSTART, DTEND, LOCATION, DESCRIPTION, URL\n- UTF-8 エンコーディング\n\n## Google Calendar 連携（settings.google_calendar_id が設定されている場合）\n- Google Calendar Embed の iframe をカレンダーページ末尾に配置\n- API キーがある場合は JSON API で取得してネイティブ表示も可\n\n## ナビゲーション\n- メインナビに「イベント」リンクを追加\n- events/ ディレクトリ内に個別ページを配置\n\n## レスポンシブ\n- モバイル: カレンダーはコンパクトなドット表示、リストは1列カード\n- タブレット: カレンダーは短縮タイトル、リストは1列\n- デスクトップ: フル表示"
+}

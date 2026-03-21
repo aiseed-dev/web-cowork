@@ -1,0 +1,19 @@
+{
+  "plugin_name": "管理ダッシュボード",
+  "plugin_id": "admin-dashboard",
+  "icon": "📊",
+  "description": "問い合わせ管理・アクセス解析・イベント状況をaiseedアプリ内で確認。追加サーバー不要",
+  "repository": "https://github.com/aiseed-lab/aiseed-plugin-admin-dashboard",
+  "requires": {
+    "api_keys": [],
+    "infrastructure": []
+  },
+  "data_sections": [],
+  "settings": [
+    {"key": "ga_property_id", "label": "GA4 プロパティID", "type": "text",
+     "hint": "例: 123456789（Google Analytics 管理画面で確認）", "default": ""},
+    {"key": "ga_credentials_path", "label": "GA サービスアカウント JSON パス", "type": "text",
+     "hint": "例: /home/user/ga-credentials.json（GA Data API 用）", "default": ""}
+  ],
+  "instructions": "このプラグインは HTML を生成しません。aiseed アプリ内の「管理」タブとして動作します。"
+}

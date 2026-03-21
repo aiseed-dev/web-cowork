@@ -1,0 +1,126 @@
+<!-- イベントカレンダー: 月間グリッド表示 参照テンプレート -->
+<section class="ec-calendar" id="eventCalendar">
+  <div class="ec-header">
+    <button class="ec-nav-btn" id="ecPrev" aria-label="前月">&#8249;</button>
+    <h2 class="ec-month-title" id="ecMonthTitle">2026年4月</h2>
+    <button class="ec-nav-btn" id="ecNext" aria-label="次月">&#8250;</button>
+    <button class="ec-today-btn" id="ecToday">今日</button>
+  </div>
+
+  <!-- カテゴリフィルタ -->
+  <div class="ec-filters">
+    <button class="ec-filter-btn active" data-category="all">すべて</button>
+    <button class="ec-filter-btn" data-category="体験" style="--cat-color:#4caf50">体験</button>
+    <button class="ec-filter-btn" data-category="直売" style="--cat-color:#ff9800">直売</button>
+    <button class="ec-filter-btn" data-category="ワークショップ" style="--cat-color:#2196f3">ワークショップ</button>
+    <button class="ec-filter-btn" data-category="祭り・地域行事" style="--cat-color:#e53935">祭り・地域行事</button>
+    <button class="ec-filter-btn" data-category="セミナー" style="--cat-color:#9c27b0">セミナー</button>
+    <button class="ec-filter-btn" data-category="その他" style="--cat-color:#9e9e9e">その他</button>
+  </div>
+
+  <!-- 表示切替 -->
+  <div class="ec-view-toggle">
+    <button class="ec-view-btn active" data-view="calendar">カレンダー</button>
+    <button class="ec-view-btn" data-view="list">リスト</button>
+  </div>
+
+  <!-- 曜日ヘッダー -->
+  <div class="ec-grid ec-weekdays">
+    <div class="ec-weekday ec-sun">日</div>
+    <div class="ec-weekday">月</div>
+    <div class="ec-weekday">火</div>
+    <div class="ec-weekday">水</div>
+    <div class="ec-weekday">木</div>
+    <div class="ec-weekday">金</div>
+    <div class="ec-weekday ec-sat">土</div>
+  </div>
+
+  <!-- カレンダー本体（JSで動的生成） -->
+  <div class="ec-grid ec-days" id="ecDays">
+    <!-- 例: 1日分のセル -->
+    <div class="ec-day" data-date="2026-04-01">
+      <span class="ec-day-num">1</span>
+      <div class="ec-day-events">
+        <a href="events/strawberry-picking.html" class="ec-dot" style="background:#4caf50"
+           title="いちご狩り体験">
+          <span class="ec-dot-label">いちご狩り体験</span>
+        </a>
+      </div>
+    </div>
+    <!-- 今日 -->
+    <div class="ec-day ec-today" data-date="2026-04-15">
+      <span class="ec-day-num">15</span>
+      <div class="ec-day-events"></div>
+    </div>
+    <!-- 他月の日 -->
+    <div class="ec-day ec-other-month" data-date="2026-05-01">
+      <span class="ec-day-num">1</span>
+      <div class="ec-day-events"></div>
+    </div>
+  </div>
+
+  <!-- 選択日のイベント詳細パネル -->
+  <div class="ec-day-detail" id="ecDayDetail" hidden>
+    <h3 class="ec-detail-date" id="ecDetailDate">4月1日（水）のイベント</h3>
+    <div class="ec-detail-list" id="ecDetailList">
+      <!-- JSで動的生成 -->
+    </div>
+  </div>
+</section>
+
+<style>
+.ec-calendar { max-width: 900px; margin: 0 auto; }
+.ec-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.ec-month-title { font-size: 1.4rem; font-weight: 700; flex: 1; text-align: center; }
+.ec-nav-btn { background: none; border: 1px solid var(--border, #ddd); border-radius: 6px;
+  width: 36px; height: 36px; font-size: 1.4rem; cursor: pointer; color: var(--text, #333); }
+.ec-nav-btn:hover { background: var(--accent, #4a90d9); color: #fff; }
+.ec-today-btn { background: var(--accent, #4a90d9); color: #fff; border: none;
+  border-radius: 6px; padding: 6px 14px; font-size: 0.85rem; cursor: pointer; }
+
+.ec-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.ec-filter-btn { background: none; border: 2px solid var(--cat-color, #999); color: var(--text, #333);
+  border-radius: 20px; padding: 4px 14px; font-size: 0.8rem; cursor: pointer; transition: all 0.2s; }
+.ec-filter-btn.active, .ec-filter-btn:hover {
+  background: var(--cat-color, #999); color: #fff; }
+
+.ec-view-toggle { display: flex; gap: 4px; margin-bottom: 12px; }
+.ec-view-btn { background: var(--surface, #f5f5f5); border: 1px solid var(--border, #ddd);
+  border-radius: 6px; padding: 6px 16px; font-size: 0.85rem; cursor: pointer; color: var(--text, #333); }
+.ec-view-btn.active { background: var(--accent, #4a90d9); color: #fff; border-color: var(--accent, #4a90d9); }
+
+.ec-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.ec-weekdays { border-bottom: 2px solid var(--border, #ddd); margin-bottom: 2px; }
+.ec-weekday { text-align: center; font-size: 0.8rem; font-weight: 600; padding: 8px 0;
+  color: var(--text-secondary, #666); }
+.ec-sun { color: #e53935; }
+.ec-sat { color: #2196f3; }
+
+.ec-day { min-height: 80px; border: 1px solid var(--border, #eee); padding: 4px;
+  cursor: pointer; transition: background 0.15s; }
+.ec-day:hover { background: var(--surface, #f8f8f8); }
+.ec-day.ec-today { background: rgba(74, 144, 217, 0.08); }
+.ec-day.ec-today .ec-day-num { background: var(--accent, #4a90d9); color: #fff;
+  border-radius: 50%; width: 26px; height: 26px; display: inline-flex;
+  align-items: center; justify-content: center; }
+.ec-day.ec-other-month { opacity: 0.35; }
+.ec-day-num { font-size: 0.85rem; font-weight: 600; }
+.ec-day-events { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
+
+.ec-dot { display: flex; align-items: center; gap: 4px; padding: 1px 4px;
+  border-radius: 3px; text-decoration: none; font-size: 0.7rem; color: #fff;
+  overflow: hidden; white-space: nowrap; }
+.ec-dot-label { overflow: hidden; text-overflow: ellipsis; }
+
+.ec-day-detail { margin-top: 16px; padding: 16px; background: var(--surface, #f5f5f5);
+  border-radius: 8px; border: 1px solid var(--border, #ddd); }
+.ec-detail-date { font-size: 1rem; font-weight: 600; margin-bottom: 12px; }
+
+/* レスポンシブ: モバイルではドット表示のみ */
+@media (max-width: 640px) {
+  .ec-day { min-height: 48px; padding: 2px; }
+  .ec-dot-label { display: none; }
+  .ec-dot { width: 8px; height: 8px; border-radius: 50%; padding: 0; }
+  .ec-day-num { font-size: 0.75rem; }
+}
+</style>

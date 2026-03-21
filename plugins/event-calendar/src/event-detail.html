@@ -1,0 +1,129 @@
+<!-- イベント個別ページ 参照テンプレート -->
+<article class="ev-detail">
+  <!-- ヒーロー画像 -->
+  <div class="ev-hero">
+    <img src="images/strawberry.webp" alt="いちご狩り体験">
+    <span class="ev-hero-badge" style="background:#4caf50">体験</span>
+  </div>
+
+  <div class="ev-content">
+    <h1 class="ev-title">いちご狩り体験</h1>
+
+    <!-- メタ情報カード -->
+    <div class="ev-info-grid">
+      <div class="ev-info-item">
+        <span class="ev-info-icon">📅</span>
+        <div>
+          <span class="ev-info-label">日時</span>
+          <span class="ev-info-value">2026年4月5日（日）10:00〜15:00</span>
+        </div>
+      </div>
+      <div class="ev-info-item">
+        <span class="ev-info-icon">📍</span>
+        <div>
+          <span class="ev-info-label">場所</span>
+          <a href="https://maps.google.com/..." class="ev-info-value ev-link" target="_blank" rel="noopener">
+            第2農園ハウス（地図を開く）
+          </a>
+        </div>
+      </div>
+      <div class="ev-info-item">
+        <span class="ev-info-icon">💰</span>
+        <div>
+          <span class="ev-info-label">参加費</span>
+          <span class="ev-info-value">大人1,500円 / 子供800円</span>
+        </div>
+      </div>
+      <div class="ev-info-item">
+        <span class="ev-info-icon">👥</span>
+        <div>
+          <span class="ev-info-label">定員</span>
+          <span class="ev-info-value">20名</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- アクションボタン -->
+    <div class="ev-actions">
+      <a href="https://forms.google.com/..." class="ev-btn ev-btn-primary" target="_blank" rel="noopener">
+        予約・申し込み
+      </a>
+      <button class="ev-btn ev-btn-secondary" onclick="downloadSingleIcal('strawberry-picking')">
+        📅 カレンダーに追加
+      </button>
+    </div>
+
+    <!-- 本文 -->
+    <div class="ev-body">
+      <p>甘くて大粒のいちごを好きなだけ収穫できます。</p>
+      <p>品種は「あまおう」「紅ほっぺ」「章姫」の3種類。
+         お子様連れも大歓迎です。収穫したいちごはお持ち帰りいただけます。</p>
+      <h3>持ち物</h3>
+      <ul>
+        <li>汚れてもいい服装</li>
+        <li>長靴（レンタルあり）</li>
+      </ul>
+    </div>
+
+    <!-- 前後ナビ -->
+    <nav class="ev-nav">
+      <a href="events/prev-event.html" class="ev-nav-link ev-nav-prev">
+        ← 前のイベント
+      </a>
+      <a href="events.html" class="ev-nav-link ev-nav-back">
+        イベント一覧
+      </a>
+      <a href="events/next-event.html" class="ev-nav-link ev-nav-next">
+        次のイベント →
+      </a>
+    </nav>
+  </div>
+</article>
+
+<style>
+.ev-detail { max-width: 800px; margin: 0 auto; }
+
+.ev-hero { position: relative; width: 100%; max-height: 400px; overflow: hidden;
+  border-radius: 12px; margin-bottom: 24px; }
+.ev-hero img { width: 100%; height: 100%; object-fit: cover; }
+.ev-hero-badge { position: absolute; top: 16px; left: 16px; color: #fff;
+  font-size: 0.85rem; font-weight: 600; padding: 4px 14px; border-radius: 16px; }
+
+.ev-title { font-size: 1.8rem; font-weight: 800; margin: 0 0 20px; }
+
+.ev-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+  margin-bottom: 24px; }
+.ev-info-item { display: flex; gap: 10px; align-items: flex-start;
+  padding: 12px; background: var(--surface, #f7f7f7); border-radius: 8px; }
+.ev-info-icon { font-size: 1.4rem; }
+.ev-info-label { display: block; font-size: 0.75rem; font-weight: 600;
+  color: var(--text-secondary, #888); text-transform: uppercase; letter-spacing: 0.05em; }
+.ev-info-value { font-size: 0.95rem; font-weight: 500; }
+.ev-link { color: var(--accent, #4a90d9); text-decoration: none; }
+.ev-link:hover { text-decoration: underline; }
+
+.ev-actions { display: flex; gap: 12px; margin-bottom: 32px; flex-wrap: wrap; }
+.ev-btn { display: inline-flex; align-items: center; gap: 6px;
+  padding: 12px 24px; border-radius: 8px; font-size: 0.95rem; font-weight: 600;
+  text-decoration: none; border: none; cursor: pointer; transition: opacity 0.2s; }
+.ev-btn:hover { opacity: 0.85; }
+.ev-btn-primary { background: var(--accent, #4a90d9); color: #fff; }
+.ev-btn-secondary { background: var(--surface, #f0f0f0); color: var(--text, #333);
+  border: 1px solid var(--border, #ddd); }
+
+.ev-body { line-height: 1.8; font-size: 1rem; margin-bottom: 40px; }
+.ev-body h3 { margin: 24px 0 8px; }
+.ev-body ul { padding-left: 20px; }
+
+.ev-nav { display: flex; justify-content: space-between; gap: 12px;
+  padding-top: 24px; border-top: 1px solid var(--border, #eee); }
+.ev-nav-link { text-decoration: none; color: var(--accent, #4a90d9); font-size: 0.9rem; }
+.ev-nav-link:hover { text-decoration: underline; }
+
+@media (max-width: 640px) {
+  .ev-info-grid { grid-template-columns: 1fr; }
+  .ev-title { font-size: 1.4rem; }
+  .ev-actions { flex-direction: column; }
+  .ev-btn { justify-content: center; }
+}
+</style>
