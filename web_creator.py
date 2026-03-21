@@ -17,6 +17,8 @@ from typing import Any
 import flet as ft
 import requests
 
+import digikam_bridge as dkb
+
 # ── 画像最適化 ──
 def optimize_image(src_path: Path, dest_dir: Path, max_width=1600, quality=82):
     """画像をWebP変換+リサイズ。Pillow未インストール時はそのままコピー。
@@ -57,6 +59,241 @@ def optimize_image(src_path: Path, dest_dir: Path, max_width=1600, quality=82):
         shutil.copy2(src_path, dest)
         return f"images/{src_path.name}"
 
+# ── digiKam ブラウザダイアログ ──
+
+def open_digikam_browser(page: ft.Page, theme: dict, output_dir: Path,
+                         multiple: bool, on_select):
+    """digiKam の画像をアルバム・タグで閲覧して選択するダイアログを開く。
+    on_select(selected_paths: list[Path]) — 選択完了時コールバック。
+    """
+    config = {}
+    if CONFIG_FILE.exists():
+        try: config = json.loads(CONFIG_FILE.read_text("utf-8"))
+        except Exception: pass
+    db_path_str = config.get("digikam_db_path", "") or os.environ.get("DIGIKAM_DB_HINT", "")
+    db_path = dkb.find_digikam_db(db_path_str)
+
+    if not db_path or not dkb.is_valid_db(db_path):
+        # DB 未設定 / 見つからない → 設定案内ダイアログ
+        path_input = ft.TextField(
+            label="digiKam データベースのパス",
+            hint_text="例: /home/user/Pictures/digikam4.db",
+            border_color=theme["border"], focused_border_color=theme["accent"],
+            bgcolor=theme["surface"], text_style=ft.TextStyle(color=theme["text"], size=13),
+            label_style=ft.TextStyle(color=theme["text2"], size=12), border_radius=8,
+            content_padding=ft.Padding.symmetric(horizontal=12, vertical=10), expand=True)
+        status_text = ft.Text("", size=12, color=theme["text2"])
+
+        def _save_path(e):
+            p = path_input.value.strip()
+            found = dkb.find_digikam_db(p)
+            if found and dkb.is_valid_db(found):
+                config["digikam_db_path"] = str(found)
+                CONFIG_FILE.write_text(json.dumps(config, ensure_ascii=False, indent=2), "utf-8")
+                page.close(setup_dlg)
+                # 再度開く
+                open_digikam_browser(page, theme, output_dir, multiple, on_select)
+            else:
+                status_text.value = "有効な digiKam データベースが見つかりません"
+                status_text.color = "#e57373"
+                page.update()
+
+        # 自動検出を試みる
+        auto = dkb.find_digikam_db()
+        if auto:
+            path_input.value = str(auto)
+
+        setup_dlg = ft.AlertDialog(
+            title=ft.Text("digiKam データベースの設定", size=16, weight=ft.FontWeight.W_600,
+                          color=theme["text"]),
+            content=ft.Column([
+                ft.Text("digiKam のデータベースファイル（digikam4.db）の場所を指定してください。\n"
+                         "通常は ~/Pictures や ~/.local/share/digikam にあります。",
+                         size=12, color=theme["text2"]),
+                ft.Container(height=8),
+                path_input,
+                status_text,
+            ], tight=True, width=500),
+            actions=[
+                ft.TextButton("キャンセル", on_click=lambda e: page.close(setup_dlg)),
+                ft.Button(content=ft.Text("保存して開く"), bgcolor=theme["accent"],
+                          color="white", on_click=_save_path),
+            ],
+            bgcolor=theme["dark"],
+        )
+        page.open(setup_dlg)
+        return
+
+    # ── DB が有効 → ブラウザ本体 ──
+    stats = dkb.get_db_stats(db_path)
+    albums = dkb.count_images_by_album(db_path)
+    tag_counts = dkb.count_images_by_tag(db_path)
+    selected: list[dict] = []
+
+    # 画像グリッド
+    image_grid = ft.GridView(runs_count=4, max_extent=160, spacing=8,
+                             run_spacing=8, expand=True)
+    selection_label = ft.Text("0枚選択中", size=12, color=theme["text2"])
+
+    def _render_images(images: list[dict]):
+        image_grid.controls.clear()
+        for img in images:
+            fp = img["full_path"]
+            is_sel = any(s["id"] == img["id"] for s in selected)
+            border_color = theme["accent"] if is_sel else theme["border"]
+            border_width = 3 if is_sel else 1
+            # キャプション + レーティング
+            subtitle_parts = []
+            if img["rating"] > 0:
+                subtitle_parts.append("★" * img["rating"])
+            if img["caption"]:
+                subtitle_parts.append(img["caption"][:20])
+            subtitle = " ".join(subtitle_parts) if subtitle_parts else img["name"]
+
+            def _toggle(e, im=img):
+                exists = [i for i, s in enumerate(selected) if s["id"] == im["id"]]
+                if exists:
+                    selected.pop(exists[0])
+                else:
+                    if not multiple:
+                        selected.clear()
+                    selected.append(im)
+                selection_label.value = f"{len(selected)}枚選択中"
+                _render_images(images)
+                page.update()
+
+            card = ft.Container(
+                content=ft.Column([
+                    ft.Image(src=fp, width=140, height=105,
+                             fit=ft.ImageFit.COVER, border_radius=6),
+                    ft.Text(subtitle, size=10, color=theme["text2"],
+                            max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                ], spacing=2, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                border=ft.Border.all(border_width, border_color),
+                border_radius=8, padding=ft.Padding.all(4),
+                on_click=_toggle, ink=True,
+                bgcolor=theme["surface"] if not is_sel else theme["mid"],
+            )
+            image_grid.controls.append(card)
+        page.update()
+
+    def _load_album(e, album_id: int):
+        images = dkb.get_images(db_path, album_id=album_id, limit=200)
+        _render_images(images)
+
+    def _load_tag(e, tag_id: int):
+        images = dkb.get_images(db_path, tag_id=tag_id, limit=200)
+        _render_images(images)
+
+    def _load_rated(e):
+        images = dkb.get_images(db_path, rating_min=3, limit=200)
+        _render_images(images)
+
+    # サイドバー: アルバム一覧
+    album_list = ft.Column(spacing=2, scroll=ft.ScrollMode.AUTO)
+    for a in albums:
+        display = a["path"] if a["path"] != "/" else "(ルート)"
+        album_list.controls.append(
+            ft.Container(
+                content=ft.Row([
+                    ft.Icon(ft.Icons.FOLDER_OUTLINED, size=16, color=theme["accent"]),
+                    ft.Text(f"{display}", size=11, color=theme["text"],
+                            expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                    ft.Text(f"{a['count']}", size=10, color=theme["text2"]),
+                ], spacing=4),
+                padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+                border_radius=4, ink=True,
+                on_click=lambda e, aid=a["album_id"]: _load_album(e, aid),
+            )
+        )
+
+    # サイドバー: タグ一覧
+    tag_list = ft.Column(spacing=2, scroll=ft.ScrollMode.AUTO)
+    for t in tag_counts[:50]:  # 上位50タグ
+        tag_list.controls.append(
+            ft.Container(
+                content=ft.Row([
+                    ft.Icon(ft.Icons.LABEL_OUTLINED, size=16, color=theme["accent"]),
+                    ft.Text(t["tag_name"], size=11, color=theme["text"],
+                            expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                    ft.Text(f"{t['count']}", size=10, color=theme["text2"]),
+                ], spacing=4),
+                padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+                border_radius=4, ink=True,
+                on_click=lambda e, tid=t["tag_id"]: _load_tag(e, tid),
+            )
+        )
+
+    # 高評価ボタン
+    rated_btn = ft.Container(
+        content=ft.Row([
+            ft.Icon(ft.Icons.STAR, size=16, color="#ffc107"),
+            ft.Text("★3以上", size=11, color=theme["text"]),
+        ], spacing=4),
+        padding=ft.Padding.symmetric(horizontal=8, vertical=6),
+        border_radius=4, ink=True, on_click=lambda e: _load_rated(e),
+    )
+
+    sidebar = ft.Container(
+        content=ft.Column([
+            ft.Text(f"digiKam ({stats['images']}枚)", size=13,
+                    weight=ft.FontWeight.W_600, color=theme["text"]),
+            ft.Container(height=4),
+            rated_btn,
+            ft.Divider(color=theme["border"]),
+            ft.Text("アルバム", size=11, weight=ft.FontWeight.W_600, color=theme["text2"]),
+            ft.Container(content=album_list, height=200),
+            ft.Divider(color=theme["border"]),
+            ft.Text("タグ", size=11, weight=ft.FontWeight.W_600, color=theme["text2"]),
+            ft.Container(content=tag_list, expand=True),
+        ], spacing=4, scroll=ft.ScrollMode.AUTO),
+        width=220, bgcolor=theme["dark"], border_radius=8,
+        padding=ft.Padding.all(10),
+        border=ft.Border.all(1, theme["border"]),
+    )
+
+    def _confirm(e):
+        if not selected:
+            return
+        # 選択した画像をプロジェクトにコピー＆最適化
+        images_dir = output_dir / "images"
+        result_paths = []
+        for img in selected:
+            src = Path(img["full_path"])
+            if src.exists():
+                rel = optimize_image(src, images_dir)
+                result_paths.append(rel)
+        page.close(browser_dlg)
+        if result_paths:
+            on_select(result_paths, selected)
+
+    # メインダイアログ
+    browser_dlg = ft.AlertDialog(
+        title=ft.Row([
+            ft.Text("digiKam から画像を選択", size=16, weight=ft.FontWeight.W_600,
+                    color=theme["text"], expand=True),
+            selection_label,
+        ]),
+        content=ft.Container(
+            content=ft.Row([sidebar, ft.Container(content=image_grid, expand=True)],
+                           spacing=10, expand=True),
+            width=900, height=550,
+        ),
+        actions=[
+            ft.TextButton("キャンセル", on_click=lambda e: page.close(browser_dlg)),
+            ft.Button(content=ft.Text("選択した画像を使う"), bgcolor=theme["accent"],
+                      color="white", on_click=_confirm),
+        ],
+        bgcolor=theme["dark"],
+    )
+    page.open(browser_dlg)
+
+    # 初期表示: 最初のアルバムの画像
+    if albums:
+        init_images = dkb.get_images(db_path, album_id=albums[0]["album_id"], limit=200)
+        _render_images(init_images)
+
+
 # ── サイトマップ生成 ──
 def generate_sitemap(output_dir: Path, site_url: str, pages: list, blog_posts: list):
     """sitemap.xml と robots.txt を output_dir に生成"""
@@ -79,6 +316,46 @@ def generate_sitemap(output_dir: Path, site_url: str, pages: list, blog_posts: l
     (output_dir / "sitemap.xml").write_text(sitemap, "utf-8")
     robots = f"User-agent: *\nAllow: /\nSitemap: {site_url}/sitemap.xml\n"
     (output_dir / "robots.txt").write_text(robots, "utf-8")
+
+# ── Cloudflare R2 画像アップロード ──
+def upload_images_to_r2(output_dir: Path, account_id: str, token: str, bucket: str, log_fn=None):
+    """output_dir/images/ 内の画像を R2 バケットにアップロード。
+    Returns: (成功数, 公開URL prefix)"""
+    images_dir = output_dir / "images"
+    if not images_dir.exists():
+        return 0, ""
+    base = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/r2/buckets"
+    headers = {"Authorization": f"Bearer {token}"}
+    # バケット作成（なければ）
+    r = requests.get(f"{base}/{bucket}", headers=headers, timeout=30)
+    if r.status_code == 404:
+        requests.put(base, headers={**headers, "Content-Type": "application/json"},
+            json={"name": bucket}, timeout=30)
+    # S3互換APIでアップロード
+    import hashlib, hmac
+    from datetime import datetime, timezone
+    from urllib.parse import quote
+    s3_host = f"{account_id}.r2.cloudflarestorage.com"
+    count = 0
+    for fp in images_dir.rglob("*"):
+        if not fp.is_file():
+            continue
+        rel = fp.relative_to(images_dir).as_posix()
+        # Content-Type 推定
+        ext = fp.suffix.lower()
+        ct_map = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
+                  ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml", ".ico": "image/x-icon"}
+        ct = ct_map.get(ext, "application/octet-stream")
+        body = fp.read_bytes()
+        # Cloudflare R2 REST API (non-S3) upload
+        upload_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/r2/buckets/{bucket}/objects/{quote(rel, safe='')}"
+        rr = requests.put(upload_url, headers={**headers, "Content-Type": ct}, data=body, timeout=60)
+        if rr.ok:
+            count += 1
+        if log_fn and count % 5 == 0:
+            log_fn(f"  R2: {count}枚アップロード中...")
+    pub_url = f"https://pub-{account_id[:8]}.r2.dev/{bucket}"
+    return count, pub_url
 
 BASE_DIR = Path(__file__).parent
 TEMPLATES_DIR = BASE_DIR / "templates"
@@ -247,10 +524,51 @@ site_dataの「blog」配列に{len(published)}件のブログ記事がありま
 6. ナビゲーションに「ブログ」リンクを含める
 """
 
-def build_system_prompt(output_dir, pages, context, wp_theme_ref=None, blog_posts=None, site_url=""):
+def build_system_prompt(output_dir, pages, context, wp_theme_ref=None, blog_posts=None, site_url="", seo_data=None):
     if not pages:
         pages = [{"filename": "index.html", "title": "トップページ", "description": "メインページ"}]
     page_list = "".join(f"  - {p.get('filename','index.html'):20s} … {p.get('title','無題')}（{p.get('description','')}）\n" for p in pages)
+
+    # ── SEO / GA section ──
+    seo = seo_data or {}
+    has_user_seo = any(seo.get(k) for k in ["ga_id","gtm_id","meta_description","meta_keywords","og_image","favicon","structured_data_type","noindex_pages"])
+    seo_parts = ["## SEO・アクセス解析"]
+    if has_user_seo:
+        seo_parts.append("以下はユーザーが設定した SEO 情報です。")
+        if seo.get("ga_id"):
+            seo_parts.append(f"- Google Analytics: 全ページの <head> 内に gtag.js を埋め込み。測定ID: {seo['ga_id']}")
+        if seo.get("gtm_id"):
+            seo_parts.append(f"- Google Tag Manager: 全ページの <head> と <body> 直後に GTM スニペット。ID: {seo['gtm_id']}")
+        if seo.get("meta_description"):
+            seo_parts.append(f"- サイト共通 meta description: \"{seo['meta_description']}\"（各ページでより具体的に上書き可）")
+        if seo.get("meta_keywords"):
+            seo_parts.append(f"- meta keywords: \"{seo['meta_keywords']}\"")
+        if seo.get("og_image"):
+            seo_parts.append(f"- OGP デフォルト画像: {seo['og_image']}（og:image に設定）")
+        if seo.get("favicon"):
+            seo_parts.append(f"- ファビコン: <link rel=\"icon\" href=\"{seo['favicon']}\"> を全ページに追加")
+        sd_type = seo.get("structured_data_type","")
+        if sd_type and sd_type != "なし":
+            seo_parts.append(f"- 構造化データ: JSON-LD で schema.org/{sd_type} をトップページに埋め込み（site_dataの情報を使用）")
+        if seo.get("noindex_pages"):
+            seo_parts.append(f"- noindex 対象ページ: {seo['noindex_pages']}（該当ページに <meta name=\"robots\" content=\"noindex,nofollow\"> を追加）")
+    # ユーザー入力の有無に関わらず、自動SEOベストプラクティスを常に適用
+    seo_parts.append("")
+    seo_parts.append("### 自動SEO最適化（常に適用）")
+    seo_parts.append("ユーザーが SEO 設定を入力していなくても、以下を自動で適用してください：")
+    seo_parts.append("- 各ページに固有の <title> タグ（「ページ名 | サイト名」形式）")
+    seo_parts.append("- 各ページに固有の meta description（site_data の内容から自動生成。120文字程度）")
+    seo_parts.append("- 全ページに <html lang=\"ja\"> を設定")
+    seo_parts.append("- 全ページに <meta charset=\"UTF-8\"> と viewport メタタグ")
+    seo_parts.append("- 見出しタグの適切な階層構造（h1 は各ページ1つ、h2→h3 の順序）")
+    seo_parts.append("- 全 img タグに意味のある alt 属性（装飾画像は alt=\"\"）")
+    seo_parts.append("- 全 a タグに適切なリンクテキスト（「こちら」ではなく具体的な文言）")
+    seo_parts.append("- canonical タグ（サイトURLが設定されている場合）")
+    if not seo.get("structured_data_type") or seo.get("structured_data_type") == "":
+        seo_parts.append("- JSON-LD 構造化データを site_data の内容から自動推測して埋め込み（Organization / LocalBusiness 等）")
+    if not seo.get("ga_id"):
+        seo_parts.append("- GA 測定ID 未設定のため gtag.js は埋め込まない。ただし <!-- Google Analytics --> コメントを <head> 内に残し、後から追加しやすくする")
+    seo_section = "\n".join(seo_parts)
 
     wp_ref_section = ""
     if wp_theme_ref and wp_theme_ref.get("name"):
@@ -282,6 +600,7 @@ pure HTML/CSS/JS でオリジナルのサイトを生成してください。テ
 {page_list}
 ユーザーが定義したページ構成に従ってください。
 {wp_ref_section}
+{seo_section}
 {_build_blog_prompt(blog_posts)}
 ## データ不足時の対応
 - データが空欄・未入力の項目がある場合は、テンプレートに合った自然なプレースホルダーテキストを使用してサイトを生成してください。
@@ -540,6 +859,27 @@ def main(page: ft.Page):
                 pick_btn = ft.IconButton(icon=ft.Icons.ADD_PHOTO_ALTERNATE,
                     icon_color=theme["accent"], icon_size=24, tooltip="画像を選択",
                     on_click=_do_pick_img)
+                # digiKam ボタン
+                def _open_dk(e, ipf=img_path_field, ip=img_preview, il=img_label, mult=multiple):
+                    def _on_dk_select(paths, dk_images):
+                        if mult:
+                            ipf.value = ",".join(paths)
+                            ip.src = str(output_dir / paths[0])
+                            ip.visible = True
+                            il.value = f"{len(paths)}枚選択済み (digiKam)"
+                        else:
+                            ipf.value = paths[0]
+                            ip.src = str(output_dir / paths[0])
+                            ip.visible = True
+                            il.value = os.path.basename(paths[0])
+                            # キャプションがあれば alt 用に保存
+                            if dk_images and dk_images[0].get("caption"):
+                                ipf.data = dk_images[0]["caption"]
+                        page.update()
+                    open_digikam_browser(page, theme, output_dir, mult, _on_dk_select)
+                dk_btn = ft.IconButton(icon=ft.Icons.PHOTO_LIBRARY,
+                    icon_color=theme["accent"], icon_size=24, tooltip="digiKam から選択",
+                    on_click=_open_dk)
                 def _clear_img(e, ipf=img_path_field, ip=img_preview, il=img_label):
                     ipf.value = ""; ip.visible = False; il.value = "画像を選択"; page.update()
                 clear_btn = ft.IconButton(icon=ft.Icons.CLEAR, icon_color=theme["text2"],
@@ -547,7 +887,7 @@ def main(page: ft.Page):
                 return ft.Column([
                     ft.Text(f["label"], size=12, color=theme["text2"]),
                     img_preview,
-                    ft.Row([pick_btn, il, clear_btn], spacing=4),
+                    ft.Row([pick_btn, dk_btn, il, clear_btn], spacing=4),
                     img_path_field,
                 ], spacing=4, expand=expand)
             elif ftype == "markdown":
@@ -888,7 +1228,8 @@ def main(page: ft.Page):
                     srv=create_tools(proj_dir)
                     sys_prompt=build_system_prompt(str(output_dir.resolve()),data.get("pages",[]),
                         tpl.get("system_prompt_context",""), data.get("wp_theme_ref"),
-                        data.get("blog",[]), data.get("site",{}).get("url",""))
+                        data.get("blog",[]), data.get("site",{}).get("url",""),
+                        data.get("seo",{}))
                     opts=ClaudeAgentOptions(system_prompt=sys_prompt,
                         allowed_tools=["Read","Write","Edit","Bash",
                             "mcp__aiseed__get_site_data","mcp__aiseed__get_deploy_config",
@@ -977,8 +1318,12 @@ def main(page: ft.Page):
         deploy_content=ft.Column(spacing=10)
 
         # -- Cloudflare fields --
-        cf_proj=_field("プロジェクト名",proj_config.get("cf_project_name",""),"例: my-site")
-        cf_acct=_field("Account ID",proj_config.get("cf_account_id",""),"Workers & Pages → 下部 Account Details")
+        cf_proj=_field("サイト名（英数字・ハイフン）",proj_config.get("cf_project_name",""),"例: my-farm-site（公開URLになります）")
+        cf_acct=_field("Account ID（32文字の英数字）",proj_config.get("cf_account_id",""),"上の手順でコピーした値を貼り付け")
+        cf_r2_enable=ft.Checkbox(label="画像を R2 にバックアップする（推奨）",
+            value=proj_config.get("cf_r2_enable",True),check_color="white",active_color=theme["accent"],
+            label_style=ft.TextStyle(color=theme["text"],size=13))
+        cf_r2_bucket=_field("R2 バケット名",proj_config.get("cf_r2_bucket",""),"空欄 = サイト名-images を自動使用")
         cf_token=ft.TextField(label="APIトークン",value=proj_config.get("cf_api_token",""),
             password=True,can_reveal_password=True,border_color=theme["border"],
             focused_border_color=theme["accent"],bgcolor=theme["surface"],
@@ -998,6 +1343,67 @@ def main(page: ft.Page):
             label_style=ft.TextStyle(color=theme["text2"],size=12),border_radius=8,
             content_padding=ft.Padding.symmetric(horizontal=12,vertical=10))
         ssh_path=_field("リモートパス",proj_config.get("ssh_remote_path",""),"例: /var/www/html")
+        # -- 画像バックアップ（SSH/FTP共通） --
+        bk_methods=["Cloudflare R2（推奨）","別のSSHサーバー","別のFTPサーバー","バックアップしない"]
+        saved_bk=proj_config.get("backup_method","Cloudflare R2（推奨）")
+        bk_r2_acct=_field("Account ID",proj_config.get("bk_r2_account_id",""),"Cloudflare の Account ID")
+        bk_r2_token=ft.TextField(label="APIトークン",value=proj_config.get("bk_r2_token",""),
+            password=True,can_reveal_password=True,border_color=theme["border"],
+            focused_border_color=theme["accent"],bgcolor=theme["surface"],
+            text_style=ft.TextStyle(color=theme["text"],size=13),
+            label_style=ft.TextStyle(color=theme["text2"],size=12),border_radius=8,
+            content_padding=ft.Padding.symmetric(horizontal=12,vertical=10))
+        bk_r2_bucket=_field("R2 バケット名",proj_config.get("bk_r2_bucket",""),"空欄 = images-backup を自動使用")
+        bk_ssh_host=_field("ホスト",proj_config.get("bk_ssh_host",""),"バックアップ先サーバー")
+        bk_ssh_port=_field("ポート",proj_config.get("bk_ssh_port","22"),"22")
+        bk_ssh_user=_field("ユーザー名",proj_config.get("bk_ssh_user",""),"")
+        bk_ssh_key=_field("秘密鍵パス",proj_config.get("bk_ssh_key",""),"空欄=パスワード認証")
+        bk_ssh_pass=ft.TextField(label="パスワード",value=proj_config.get("bk_ssh_password",""),
+            password=True,can_reveal_password=True,border_color=theme["border"],
+            focused_border_color=theme["accent"],bgcolor=theme["surface"],
+            text_style=ft.TextStyle(color=theme["text"],size=13),
+            label_style=ft.TextStyle(color=theme["text2"],size=12),border_radius=8,
+            content_padding=ft.Padding.symmetric(horizontal=12,vertical=10))
+        bk_ssh_path=_field("リモートパス",proj_config.get("bk_ssh_path",""),"例: /home/user/image-backup")
+        bk_ftp_host=_field("ホスト",proj_config.get("bk_ftp_host",""),"バックアップ先FTPサーバー")
+        bk_ftp_port=_field("ポート",proj_config.get("bk_ftp_port","21"),"21")
+        bk_ftp_user=_field("ユーザー名",proj_config.get("bk_ftp_user",""),"")
+        bk_ftp_pass=ft.TextField(label="パスワード",value=proj_config.get("bk_ftp_password",""),
+            password=True,can_reveal_password=True,border_color=theme["border"],
+            focused_border_color=theme["accent"],bgcolor=theme["surface"],
+            text_style=ft.TextStyle(color=theme["text"],size=13),
+            label_style=ft.TextStyle(color=theme["text2"],size=12),border_radius=8,
+            content_padding=ft.Padding.symmetric(horizontal=12,vertical=10))
+        bk_ftp_path=_field("リモートパス",proj_config.get("bk_ftp_path",""),"例: /backup/images")
+        bk_ftp_tls=ft.Checkbox(label="FTPS (TLS)",value=proj_config.get("bk_ftp_tls",True),
+            check_color="white",active_color=theme["accent"],
+            label_style=ft.TextStyle(color=theme["text"],size=13))
+        bk_detail=ft.Column(spacing=8)
+        def _switch_bk(e=None):
+            bk_detail.controls.clear()
+            m=bk_method.value if hasattr(bk_method,'value') else saved_bk
+            if "R2" in m:
+                bk_detail.controls.extend([bk_r2_acct,bk_r2_token,bk_r2_bucket,
+                    ft.Text("同じ Cloudflare アカウントなら Account ID と API トークンは\nデプロイ設定と同じ値を使えます。無料10GB。",size=11,color=theme["text2"])])
+            elif "SSH" in m:
+                bk_detail.controls.extend([bk_ssh_host,ft.Row([bk_ssh_port,bk_ssh_user],spacing=8),bk_ssh_key,bk_ssh_pass,bk_ssh_path])
+            elif "FTP" in m:
+                bk_detail.controls.extend([bk_ftp_host,ft.Row([bk_ftp_port,bk_ftp_user],spacing=8),bk_ftp_pass,bk_ftp_path,bk_ftp_tls])
+            page.update()
+        bk_method=ft.Dropdown(label="画像バックアップ先",value=saved_bk,
+            options=[ft.DropdownOption(m) for m in bk_methods],
+            border_color=theme["border"],focused_border_color=theme["accent"],
+            bgcolor=theme["surface"],text_style=ft.TextStyle(color=theme["text"],size=13),
+            label_style=ft.TextStyle(color=theme["text2"],size=12),border_radius=8,
+            on_change=_switch_bk)
+        _switch_bk()
+        bk_section=ft.Column([
+            ft.Divider(color=theme["border"]),
+            ft.Text("画像バックアップ",size=13,weight=ft.FontWeight.W_600,color=theme["text"]),
+            ft.Text("デプロイ時に画像を別の場所に自動バックアップします。\n同じサーバーでは意味がないため、別のサービス／サーバーを指定してください。",
+                size=12,color=theme["text2"]),
+            bk_method,bk_detail,
+        ],spacing=8)
 
         # -- FTP fields --
         ftp_host=_field("ホスト",proj_config.get("ftp_host",""),"例: ftp.example.com")
@@ -1014,14 +1420,92 @@ def main(page: ft.Page):
             check_color="white",active_color=theme["accent"],
             label_style=ft.TextStyle(color=theme["text"],size=13))
 
+        def _save_backup_config():
+            """バックアップ設定をconfig.jsonに保存"""
+            pc=load_json(proj_dir/"config.json",{})
+            m=bk_method.value
+            pc["backup_method"]=m
+            if "R2" in m:
+                pc.update({"bk_r2_account_id":bk_r2_acct.value.strip(),"bk_r2_token":bk_r2_token.value,
+                            "bk_r2_bucket":bk_r2_bucket.value.strip()})
+            elif "SSH" in m:
+                pc.update({"bk_ssh_host":bk_ssh_host.value.strip(),"bk_ssh_port":bk_ssh_port.value.strip() or "22",
+                            "bk_ssh_user":bk_ssh_user.value.strip(),"bk_ssh_key":bk_ssh_key.value.strip(),
+                            "bk_ssh_password":bk_ssh_pass.value,"bk_ssh_path":bk_ssh_path.value.strip()})
+            elif "FTP" in m:
+                pc.update({"bk_ftp_host":bk_ftp_host.value.strip(),"bk_ftp_port":bk_ftp_port.value.strip() or "21",
+                            "bk_ftp_user":bk_ftp_user.value.strip(),"bk_ftp_password":bk_ftp_pass.value,
+                            "bk_ftp_path":bk_ftp_path.value.strip(),"bk_ftp_tls":bk_ftp_tls.value})
+            save_json(proj_dir/"config.json",pc)
+
+        def _run_backup():
+            """画像バックアップを実行。戻り値: メッセージ文字列"""
+            m=bk_method.value
+            if "バックアップしない" in m: return ""
+            if not (output_dir/"images").exists(): return ""
+            img_count=len([f for f in (output_dir/"images").rglob("*") if f.is_file()])
+            if img_count==0: return ""
+            d_result.value="⏳ 画像をバックアップ中...";page.update()
+            if "R2" in m:
+                acct=bk_r2_acct.value.strip();token=bk_r2_token.value;bkt=bk_r2_bucket.value.strip() or "images-backup"
+                if not all([acct,token]):return "\n⚠ R2: Account ID/トークン未設定"
+                def _log(msg):d_result.value=msg;page.update()
+                cnt,_=upload_images_to_r2(output_dir,acct,token,bkt,_log)
+                return f"\nR2 バックアップ: {cnt}枚" if cnt>0 else ""
+            elif "SSH" in m:
+                import subprocess
+                h=bk_ssh_host.value.strip();p=bk_ssh_port.value.strip() or "22"
+                u=bk_ssh_user.value.strip();k=bk_ssh_key.value.strip()
+                pw=bk_ssh_pass.value;rp=bk_ssh_path.value.strip()
+                if not all([h,u,rp]):return "\n⚠ SSH バックアップ: 接続情報未設定"
+                base_cmd=["sshpass","-p",pw] if (not k and pw) else []
+                key_arg=["-e",f"ssh -p {p} -i {k} -o StrictHostKeyChecking=no"] if k else ["-e",f"ssh -p {p} -o StrictHostKeyChecking=no"]
+                mkdir_cmd=base_cmd+["ssh"]
+                if k: mkdir_cmd+=["-i",k]
+                mkdir_cmd+=["-p",p,"-o","StrictHostKeyChecking=no",f"{u}@{h}",f"mkdir -p {rp}"]
+                subprocess.run(mkdir_cmd,capture_output=True,text=True,timeout=30)
+                img_src=str(output_dir/"images")+"/"
+                bk_cmd=base_cmd+["rsync","-avz"]+key_arg+[img_src,f"{u}@{h}:{rp}/"]
+                r=subprocess.run(bk_cmd,capture_output=True,text=True,timeout=120)
+                if r.returncode==0:return f"\nSSH バックアップ: {img_count}枚 → {u}@{h}:{rp}"
+                return f"\n⚠ SSH バックアップ失敗: {r.stderr.strip()[:80]}"
+            elif "FTP" in m:
+                import ftplib
+                h=bk_ftp_host.value.strip();p=int(bk_ftp_port.value.strip() or "21")
+                u=bk_ftp_user.value.strip();pw=bk_ftp_pass.value
+                rp=bk_ftp_path.value.strip();tls=bk_ftp_tls.value
+                if not all([h,u,rp]):return "\n⚠ FTP バックアップ: 接続情報未設定"
+                ftp=ftplib.FTP_TLS() if tls else ftplib.FTP()
+                ftp.connect(h,p,timeout=30);ftp.login(u,pw)
+                if tls: ftp.prot_p()
+                def _mkdirs(path):
+                    parts=path.strip("/").split("/");cur=""
+                    for pp in parts:
+                        cur+=f"/{pp}"
+                        try:ftp.mkd(cur)
+                        except ftplib.error_perm:pass
+                _mkdirs(rp);cnt=0
+                for fp in (output_dir/"images").rglob("*"):
+                    if not fp.is_file():continue
+                    rel=fp.relative_to(output_dir/"images").as_posix()
+                    dest=f"{rp}/{rel}";parent="/".join(dest.split("/")[:-1])
+                    if parent:_mkdirs(parent)
+                    with open(fp,"rb") as f:ftp.storbinary(f"STOR {dest}",f)
+                    cnt+=1
+                ftp.quit()
+                return f"\nFTP バックアップ: {cnt}枚 → {h}:{rp}" if cnt>0 else ""
+            return ""
+
         def _deploy_cf():
             n=cf_proj.value.strip();acct=cf_acct.value.strip();token=cf_token.value.strip()
             if not all([n,acct,token]):
                 d_result.value="⚠ 全て入力してください";d_result.color="#eab308";page.update();return
             if not site_file.exists():
                 d_result.value="⚠ サイト未生成";d_result.color="#eab308";page.update();return
+            r2_on=cf_r2_enable.value;r2_bkt=cf_r2_bucket.value.strip() or f"{n}-images"
             pc=load_json(proj_dir/"config.json",{})
-            pc.update({"cf_project_name":n,"cf_account_id":acct,"cf_api_token":token})
+            pc.update({"cf_project_name":n,"cf_account_id":acct,"cf_api_token":token,
+                        "cf_r2_enable":r2_on,"cf_r2_bucket":r2_bkt})
             save_json(proj_dir/"config.json",pc)
             d_result.value="⏳ デプロイ中...";d_result.color=theme["text2"];page.update()
             def _r():
@@ -1030,10 +1514,19 @@ def main(page: ft.Page):
                     headers={"Authorization":f"Bearer {token}"}
                     r=requests.get(f"{base}/{n}",headers=headers,timeout=30)
                     if r.status_code==404:
-                        r2=requests.post(base,headers={**headers,"Content-Type":"application/json"},
+                        r2_resp=requests.post(base,headers={**headers,"Content-Type":"application/json"},
                             json={"name":n,"production_branch":"main"},timeout=30)
-                        if not r2.ok:
-                            d_result.value=f"❌ {r2.json().get('errors',[{}])[0].get('message','失敗')}";d_result.color="#ef4444";page.update();return
+                        if not r2_resp.ok:
+                            d_result.value=f"❌ {r2_resp.json().get('errors',[{}])[0].get('message','失敗')}";d_result.color="#ef4444";page.update();return
+                    # R2 画像バックアップ
+                    r2_msg=""
+                    if r2_on and (output_dir/"images").exists():
+                        d_result.value="⏳ 画像を R2 にバックアップ中...";page.update()
+                        def _log(m): d_result.value=m;page.update()
+                        img_count,_=upload_images_to_r2(output_dir,acct,token,r2_bkt,_log)
+                        if img_count>0: r2_msg=f"\nR2 バックアップ: {img_count}枚"
+                    # Pages デプロイ
+                    d_result.value="⏳ サイトをデプロイ中...";page.update()
                     files={}
                     for fp in output_dir.rglob("*"):
                         if fp.is_file():
@@ -1042,7 +1535,8 @@ def main(page: ft.Page):
                     r3=requests.post(f"{base}/{n}/deployments",headers=headers,files=files,timeout=120)
                     if r3.ok:
                         url=r3.json().get("result",{}).get("url",f"https://{n}.pages.dev")
-                        d_result.value=f"✅ デプロイ成功！({len(files)}ファイル)\n{url}";d_result.color=theme["green"]
+                        d_result.value=f"✅ デプロイ成功！({len(files)}ファイル)\n{url}{r2_msg}";d_result.color=theme["green"]
+                        _switch_cf_view(True)
                     else:
                         d_result.value=f"❌ {r3.json().get('errors',[{}])[0].get('message','失敗')}";d_result.color="#ef4444"
                 except Exception as ex: d_result.value=f"❌ {ex}";d_result.color="#ef4444"
@@ -1060,23 +1554,21 @@ def main(page: ft.Page):
             pc=load_json(proj_dir/"config.json",{})
             pc.update({"ssh_host":host,"ssh_port":port,"ssh_user":user,
                         "ssh_key":key_path,"ssh_password":password,"ssh_remote_path":remote})
-            save_json(proj_dir/"config.json",pc)
+            save_json(proj_dir/"config.json",pc);_save_backup_config()
             d_result.value="⏳ SSH デプロイ中...";d_result.color=theme["text2"];page.update()
             def _r():
                 try:
                     import subprocess
                     src=str(output_dir)+"/"
                     key_arg=["-e",f"ssh -p {port} -i {key_path} -o StrictHostKeyChecking=no"] if key_path else ["-e",f"ssh -p {port} -o StrictHostKeyChecking=no"]
-                    if not key_path and password:
-                        cmd=["sshpass","-p",password,"rsync","-avz","--delete"]+key_arg+[src,f"{user}@{host}:{remote}/"]
-                    else:
-                        cmd=["rsync","-avz","--delete"]+key_arg+[src,f"{user}@{host}:{remote}/"]
+                    base_cmd=["sshpass","-p",password] if (not key_path and password) else []
+                    cmd=base_cmd+["rsync","-avz","--delete"]+key_arg+[src,f"{user}@{host}:{remote}/"]
                     result=subprocess.run(cmd,capture_output=True,text=True,timeout=120)
-                    if result.returncode==0:
-                        count=len([fp for fp in output_dir.rglob("*") if fp.is_file()])
-                        d_result.value=f"✅ SSH デプロイ成功！({count}ファイル)\n{user}@{host}:{remote}";d_result.color=theme["green"]
-                    else:
-                        d_result.value=f"❌ rsync失敗:\n{result.stderr.strip()}";d_result.color="#ef4444"
+                    if result.returncode!=0:
+                        d_result.value=f"❌ rsync失敗:\n{result.stderr.strip()}";d_result.color="#ef4444";page.update();return
+                    count=len([fp for fp in output_dir.rglob("*") if fp.is_file()])
+                    bk_msg=_run_backup()
+                    d_result.value=f"✅ SSH デプロイ成功！({count}ファイル)\n{user}@{host}:{remote}{bk_msg}";d_result.color=theme["green"]
                 except FileNotFoundError:
                     d_result.value="❌ rsync が見つかりません（sudo apt install rsync）";d_result.color="#ef4444"
                 except Exception as ex: d_result.value=f"❌ {ex}";d_result.color="#ef4444"
@@ -1094,7 +1586,7 @@ def main(page: ft.Page):
             pc=load_json(proj_dir/"config.json",{})
             pc.update({"ftp_host":host,"ftp_port":str(port),"ftp_user":user,
                         "ftp_password":password,"ftp_remote_path":remote,"ftp_tls":use_tls})
-            save_json(proj_dir/"config.json",pc)
+            save_json(proj_dir/"config.json",pc);_save_backup_config()
             d_result.value="⏳ FTP デプロイ中...";d_result.color=theme["text2"];page.update()
             def _r():
                 try:
@@ -1104,13 +1596,6 @@ def main(page: ft.Page):
                     ftp.login(user,password)
                     if use_tls: ftp.prot_p()
                     count=0
-                    def _ensure_dir(rdir):
-                        parts=rdir.strip("/").split("/")
-                        for p in parts:
-                            if not p: continue
-                            try: ftp.mkd(p)
-                            except ftplib.error_perm: pass
-                            ftp.cwd(p)
                     def _upload(local_dir,remote_base):
                         nonlocal count
                         for item in local_dir.iterdir():
@@ -1126,7 +1611,8 @@ def main(page: ft.Page):
                                 count+=1
                     _upload(output_dir,remote.rstrip("/"))
                     ftp.quit()
-                    d_result.value=f"✅ FTP デプロイ成功！({count}ファイル)\n{host}:{remote}";d_result.color=theme["green"]
+                    bk_msg=_run_backup()
+                    d_result.value=f"✅ FTP デプロイ成功！({count}ファイル)\n{host}:{remote}{bk_msg}";d_result.color=theme["green"]
                 except Exception as ex: d_result.value=f"❌ {ex}";d_result.color="#ef4444"
                 page.update()
             threading.Thread(target=_r,daemon=True).start()
@@ -1136,14 +1622,65 @@ def main(page: ft.Page):
             pc=load_json(proj_dir/"config.json",{})
             pc["deploy_method"]=method
             save_json(proj_dir/"config.json",pc)
-            if method=="Cloudflare Pages": _deploy_cf()
+            if "Cloudflare" in method: _deploy_cf()
             elif method=="SSH (rsync)": _deploy_ssh()
             elif method=="FTP / FTPS": _deploy_ftp()
 
         # -- Method panels --
-        cf_panel=ft.Column([cf_proj,cf_acct,cf_token,
-            ft.Text("Account ID: Workers & Pages → 下部 Account Details\nトークン: My Profile → API Tokens → Edit Cloudflare Workers",
-                size=11,color=theme["text2"])],spacing=10)
+        # Cloudflare: セットアップガイド付き
+        cf_has_config=all([proj_config.get("cf_account_id",""),proj_config.get("cf_api_token","")])
+        def _step(num,title,desc,link_text="",link_url=""):
+            items=[ft.Text(f"Step {num}",size=11,weight=ft.FontWeight.W_700,color=theme["accent"]),
+                ft.Text(title,size=13,weight=ft.FontWeight.W_600,color=theme["text"]),
+                ft.Text(desc,size=12,color=theme["text2"])]
+            if link_text and link_url:
+                items.append(ft.TextButton(content=ft.Row([ft.Icon(ft.Icons.OPEN_IN_NEW,size=14,color=theme["accent"]),
+                    ft.Text(link_text,size=12,color=theme["accent"])],spacing=4),
+                    url=link_url))
+            return ft.Container(content=ft.Column(items,spacing=2),
+                bgcolor=theme["dark"],border_radius=8,padding=ft.Padding.all(12),
+                border=ft.Border.all(1,theme["border"]))
+        cf_guide=ft.Column([
+            ft.Text("初回セットアップ（5分で完了・無料）",size=14,weight=ft.FontWeight.W_700,color=theme["text"]),
+            _step(1,"Cloudflare の無料アカウントを作成",
+                "メールアドレスだけで登録できます。クレジットカード不要。",
+                "Cloudflare に登録（無料）","https://dash.cloudflare.com/sign-up"),
+            _step(2,"Account ID をコピー",
+                "ログイン後、左メニュー「Workers & Pages」をクリック。\n"
+                "ページ右側の「Account ID」（32文字の英数字）をコピーして\n"
+                "下の欄に貼り付けてください。"),
+            _step(3,"API トークンを作成",
+                "右上のアイコン →「My Profile」→「API Tokens」→\n"
+                "「Create Token」→「Edit Cloudflare Workers」テンプレートを選択\n"
+                "→「Continue to summary」→「Create Token」\n"
+                "表示されたトークンをコピーして下の欄に貼り付けてください。",
+                "API Tokens ページを開く","https://dash.cloudflare.com/profile/api-tokens"),
+            ft.Divider(color=theme["border"]),
+            cf_proj,cf_acct,cf_token,
+            ft.Divider(color=theme["border"]),
+            ft.Text("画像バックアップ（R2）",size=13,weight=ft.FontWeight.W_600,color=theme["text"]),
+            ft.Text("デプロイ時に画像を Cloudflare R2 に自動バックアップします。\n"
+                "パソコンが壊れても画像が失われません。同じアカウントで無料（10GB）。",
+                size=12,color=theme["text2"]),
+            cf_r2_enable,cf_r2_bucket,
+            ft.Divider(color=theme["border"]),
+            ft.Text("一度設定すれば、次回からは「デプロイ」ボタンを押すだけです。\n"
+                "公開URL: https://（サイト名）.pages.dev",size=11,color=theme["text2"]),
+        ],spacing=8)
+        cf_configured=ft.Column([
+            ft.Row([ft.Icon(ft.Icons.CHECK_CIRCLE,color=theme["green"],size=20),
+                ft.Text("設定済み — ボタンを押すだけで公開できます",size=13,weight=ft.FontWeight.W_600,color=theme["green"])],spacing=6),
+            cf_proj,cf_acct,cf_token,cf_r2_enable,cf_r2_bucket,
+            ft.TextButton(content=ft.Text("セットアップガイドを表示",size=11,color=theme["text2"]),
+                on_click=lambda e:(_switch_cf_view(False),)),
+        ],spacing=8)
+        cf_view=ft.Column(spacing=0)
+        def _switch_cf_view(configured):
+            cf_view.controls.clear()
+            cf_view.controls.append(cf_configured if configured else cf_guide)
+            page.update()
+        _switch_cf_view(cf_has_config)
+
         ssh_panel=ft.Column([ssh_host,ft.Row([ssh_port,ssh_user],spacing=8),ssh_key,ssh_pass,ssh_path,
             ft.Text("rsync を使用してファイルを転送します。秘密鍵またはパスワード認証（sshpass必要）に対応。",
                 size=11,color=theme["text2"])],spacing=10)
@@ -1151,27 +1688,87 @@ def main(page: ft.Page):
             ft.Text("Python標準ライブラリ ftplib を使用。追加インストール不要。",
                 size=11,color=theme["text2"])],spacing=10)
 
-        method_panels={"Cloudflare Pages":cf_panel,"SSH (rsync)":ssh_panel,"FTP / FTPS":ftp_panel}
-        saved_method=proj_config.get("deploy_method","Cloudflare Pages")
+        method_panels={"Cloudflare Pages（推奨・無料）":cf_view,"SSH (rsync)":ssh_panel,"FTP / FTPS":ftp_panel}
+        saved_method=proj_config.get("deploy_method","Cloudflare Pages（推奨・無料）")
 
-        def _switch_method(e):
+        def _switch_method(e=None):
             deploy_content.controls.clear()
-            deploy_content.controls.append(method_panels.get(deploy_method.value,cf_panel))
+            m=deploy_method.value if hasattr(deploy_method,'value') else saved_method
+            deploy_content.controls.append(method_panels.get(m,cf_view))
+            # SSH/FTPの場合のみバックアップセクション表示
+            if "Cloudflare" not in m:
+                deploy_content.controls.append(bk_section)
             page.update()
 
         deploy_method=ft.Dropdown(label="デプロイ方法",
             value=saved_method,
-            options=[ft.DropdownOption(m) for m in ["Cloudflare Pages","SSH (rsync)","FTP / FTPS"]],
+            options=[ft.DropdownOption(m) for m in ["Cloudflare Pages（推奨・無料）","SSH (rsync)","FTP / FTPS"]],
             border_color=theme["border"],focused_border_color=theme["accent"],
             bgcolor=theme["surface"],text_style=ft.TextStyle(color=theme["text"],size=13),
             label_style=ft.TextStyle(color=theme["text2"],size=12),border_radius=8,
             on_change=_switch_method)
-        deploy_content.controls.append(method_panels.get(saved_method,cf_panel))
+        deploy_content.controls.append(method_panels.get(saved_method,cf_view))
+        if "Cloudflare" not in saved_method:
+            deploy_content.controls.append(bk_section)
+
+        # ── digiKam 設定セクション ──
+        _global_cfg = load_json(CONFIG_FILE, {})
+        dk_db_field = _field("digiKam DB パス", _global_cfg.get("digikam_db_path", ""),
+                             "例: /home/user/Pictures/digikam4.db")
+        dk_status = ft.Text("", size=11, color=theme["text2"])
+        # 現在の状態を表示
+        _dk_found = dkb.find_digikam_db(_global_cfg.get("digikam_db_path", ""))
+        if _dk_found and dkb.is_valid_db(_dk_found):
+            _dk_stats = dkb.get_db_stats(_dk_found)
+            dk_status.value = f"接続済み: {_dk_stats['images']}枚, {_dk_stats['albums']}アルバム, {_dk_stats['tags']}タグ"
+            dk_status.color = theme["accent"]
+        elif _global_cfg.get("digikam_db_path"):
+            dk_status.value = "DB が見つからないか無効です"
+            dk_status.color = "#e57373"
+        else:
+            # 自動検出を試みる
+            _auto_dk = dkb.find_digikam_db()
+            if _auto_dk:
+                dk_db_field.value = str(_auto_dk)
+                dk_status.value = "自動検出されました（保存ボタンで確定）"
+
+        def _save_dk(e):
+            gc = load_json(CONFIG_FILE, {})
+            p = dk_db_field.value.strip()
+            found = dkb.find_digikam_db(p)
+            if found and dkb.is_valid_db(found):
+                gc["digikam_db_path"] = str(found)
+                save_json(CONFIG_FILE, gc)
+                st = dkb.get_db_stats(found)
+                dk_status.value = f"接続済み: {st['images']}枚, {st['albums']}アルバム, {st['tags']}タグ"
+                dk_status.color = theme["accent"]
+            elif p:
+                dk_status.value = "有効な digiKam DB が見つかりません"
+                dk_status.color = "#e57373"
+            else:
+                gc.pop("digikam_db_path", None)
+                save_json(CONFIG_FILE, gc)
+                dk_status.value = "未設定"
+                dk_status.color = theme["text2"]
+            page.update()
+
+        dk_section = ft.Container(content=ft.Column([
+            ft.Divider(color=theme["border"]),
+            ft.Row([ft.Icon(ft.Icons.PHOTO_LIBRARY, color=theme["accent"], size=20),
+                    ft.Text("digiKam 連携", size=13, weight=ft.FontWeight.W_600, color=theme["text"])], spacing=6),
+            ft.Text("画像フィールドで digiKam ボタンから写真を選択できます。\n"
+                     "digiKam のデータベースファイル（digikam4.db）のパスを指定してください。",
+                     size=12, color=theme["text2"]),
+            ft.Row([dk_db_field,
+                    ft.Button(content=ft.Text("保存"), bgcolor=theme["accent"], color="white",
+                              height=36, on_click=_save_dk)], spacing=8),
+            dk_status,
+        ], spacing=6), padding=ft.Padding.only(top=8))
 
         tab_deploy=ft.Container(content=ft.Column([
             ft.Container(content=ft.Column([
                 ft.Row([ft.Icon(icon=ft.Icons.CLOUD_UPLOAD,color=theme["accent"],size=28),
-                    ft.Text("デプロイ",size=18,weight=ft.FontWeight.W_700,color=theme["text"])],spacing=10),
+                    ft.Text("サイトを公開する",size=18,weight=ft.FontWeight.W_700,color=theme["text"])],spacing=10),
                 ft.Divider(color=theme["border"]),
                 deploy_method,
                 ft.Container(height=4),
@@ -1181,8 +1778,9 @@ def main(page: ft.Page):
                     ft.Button(content=ft.Text("HTMLを開く"),bgcolor=theme["surface"],color=theme["text"],height=44,
                         on_click=lambda e:webbrowser.open(f"http://localhost:8080") if site_file.exists() else None)],spacing=12),
                 ft.Container(height=8),d_result,
+                dk_section,
             ],spacing=10),bgcolor=theme["surface"],border_radius=12,padding=ft.Padding.all(24),
-                border=ft.Border.all(1,theme["border"]),width=560),
+                border=ft.Border.all(1,theme["border"]),width=600),
         ],horizontal_alignment=ft.CrossAxisAlignment.CENTER,scroll=ft.ScrollMode.AUTO),expand=True,padding=ft.Padding.all(20))
 
         # ── Blog Tab ──
