@@ -70,7 +70,7 @@ def open_digikam_browser(page: ft.Page, theme: dict, output_dir: Path,
     if CONFIG_FILE.exists():
         try: config = json.loads(CONFIG_FILE.read_text("utf-8"))
         except Exception: pass
-    db_path_str = config.get("digikam_db_path", "")
+    db_path_str = config.get("digikam_db_path", "") or os.environ.get("DIGIKAM_DB_HINT", "")
     db_path = dkb.find_digikam_db(db_path_str)
 
     if not db_path or not dkb.is_valid_db(db_path):
