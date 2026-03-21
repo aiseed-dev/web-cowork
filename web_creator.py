@@ -1174,16 +1174,90 @@ def main(page: ft.Page):
                 page.update()
             threading.Thread(target=_r,daemon=True).start()
 
+        # -- GitHub Pages fields --
+        gh_repo=_field("GitHubリポジトリ",proj_config.get("gh_repo",""),"例: username/my-site",expand=True)
+        gh_branch=_field("ブランチ",proj_config.get("gh_branch","main"),"main")
+        gh_commit_msg=_field("コミットメッセージ",proj_config.get("gh_commit_msg",""),"空欄=自動生成")
+        gh_cname=_field("カスタムドメイン（任意）",proj_config.get("gh_cname",""),"例: www.example.com")
+
+        def _deploy_gh():
+            repo=gh_repo.value.strip();branch=gh_branch.value.strip() or "main"
+            if not repo:
+                d_result.value="⚠ リポジトリを入力してください（例: username/my-site）";d_result.color="#eab308";page.update();return
+            if not site_file.exists():
+                d_result.value="⚠ サイト未生成";d_result.color="#eab308";page.update();return
+            pc=load_json(proj_dir/"config.json",{})
+            pc.update({"gh_repo":repo,"gh_branch":branch,"gh_commit_msg":gh_commit_msg.value,
+                        "gh_cname":gh_cname.value.strip()})
+            save_json(proj_dir/"config.json",pc)
+            d_result.value="⏳ GitHub にプッシュ中...";d_result.color=theme["text2"];page.update()
+            def _r():
+                try:
+                    import subprocess
+                    od=str(output_dir)
+                    # CNAME ファイル生成
+                    cname=gh_cname.value.strip()
+                    if cname:
+                        (output_dir/"CNAME").write_text(cname,"utf-8")
+                    elif (output_dir/"CNAME").exists():
+                        (output_dir/"CNAME").unlink()
+                    # git init if needed
+                    git_dir=output_dir/".git"
+                    if not git_dir.exists():
+                        subprocess.run(["git","init","-b",branch],cwd=od,capture_output=True,timeout=30)
+                        subprocess.run(["git","remote","add","origin",f"https://github.com/{repo}.git"],cwd=od,capture_output=True,timeout=30)
+                    else:
+                        # remote URL 更新
+                        subprocess.run(["git","remote","set-url","origin",f"https://github.com/{repo}.git"],cwd=od,capture_output=True,timeout=30)
+                    # .nojekyll を追加（GitHub Pages で CSS/JS を正しく配信）
+                    (output_dir/".nojekyll").touch()
+                    # add & commit
+                    subprocess.run(["git","add","-A"],cwd=od,capture_output=True,timeout=30)
+                    msg=gh_commit_msg.value.strip()
+                    if not msg:
+                        from datetime import datetime
+                        msg=f"Update site - {datetime.now().strftime('%Y-%m-%d %H:%M')}"
+                    r=subprocess.run(["git","commit","-m",msg],cwd=od,capture_output=True,text=True,timeout=30)
+                    if r.returncode!=0 and "nothing to commit" in r.stdout+r.stderr:
+                        d_result.value="変更なし（前回と同じ内容です）";d_result.color=theme["text2"];page.update();return
+                    # push
+                    rp=subprocess.run(["git","push","-u","origin",branch,"--force"],cwd=od,capture_output=True,text=True,timeout=120)
+                    if rp.returncode!=0:
+                        err=rp.stderr.strip()
+                        if "Authentication" in err or "403" in err or "could not read" in err:
+                            d_result.value=f"❌ 認証エラー: gh auth login を実行するか、\ngit credential を設定してください\n\n{err}";d_result.color="#ef4444"
+                        else:
+                            d_result.value=f"❌ push失敗:\n{err}";d_result.color="#ef4444"
+                        page.update();return
+                    count=len([fp for fp in output_dir.rglob("*") if fp.is_file() and ".git" not in fp.parts])
+                    url=f"https://{repo.split('/')[0]}.github.io/{repo.split('/',1)[1]}/" if "/" in repo else ""
+                    if cname: url=f"https://{cname}/"
+                    lines=[f"✅ GitHub にプッシュ成功！({count}ファイル)",f"リポジトリ: https://github.com/{repo}"]
+                    if url: lines.append(f"GitHub Pages: {url}")
+                    lines.append(f"\nPages を有効にするには:\nGitHub → Settings → Pages → Branch: {branch} → Save")
+                    d_result.value="\n".join(lines);d_result.color=theme["green"]
+                except FileNotFoundError:
+                    d_result.value="❌ git が見つかりません（sudo apt install git）";d_result.color="#ef4444"
+                except Exception as ex: d_result.value=f"❌ {ex}";d_result.color="#ef4444"
+                page.update()
+            threading.Thread(target=_r,daemon=True).start()
+
         def deploy(e):
             method=deploy_method.value
             pc=load_json(proj_dir/"config.json",{})
             pc["deploy_method"]=method
             save_json(proj_dir/"config.json",pc)
-            if method=="Cloudflare Pages": _deploy_cf()
+            if method=="GitHub Pages": _deploy_gh()
+            elif method=="Cloudflare Pages": _deploy_cf()
             elif method=="SSH (rsync)": _deploy_ssh()
             elif method=="FTP / FTPS": _deploy_ftp()
 
         # -- Method panels --
+        gh_panel=ft.Column([gh_repo,gh_branch,gh_commit_msg,gh_cname,
+            ft.Text("output/ を Git リポジトリとして GitHub にプッシュします。\n"
+                "GitHub Pages を有効にすれば無料でサイトを公開できます。\n"
+                "認証: gh auth login または git credential の設定が必要です。",
+                size=11,color=theme["text2"])],spacing=10)
         cf_panel=ft.Column([cf_proj,cf_acct,cf_token,
             ft.Text("Account ID: Workers & Pages → 下部 Account Details\nトークン: My Profile → API Tokens → Edit Cloudflare Workers",
                 size=11,color=theme["text2"])],spacing=10)
@@ -1194,22 +1268,22 @@ def main(page: ft.Page):
             ft.Text("Python標準ライブラリ ftplib を使用。追加インストール不要。",
                 size=11,color=theme["text2"])],spacing=10)
 
-        method_panels={"Cloudflare Pages":cf_panel,"SSH (rsync)":ssh_panel,"FTP / FTPS":ftp_panel}
-        saved_method=proj_config.get("deploy_method","Cloudflare Pages")
+        method_panels={"GitHub Pages":gh_panel,"Cloudflare Pages":cf_panel,"SSH (rsync)":ssh_panel,"FTP / FTPS":ftp_panel}
+        saved_method=proj_config.get("deploy_method","GitHub Pages")
 
         def _switch_method(e):
             deploy_content.controls.clear()
-            deploy_content.controls.append(method_panels.get(deploy_method.value,cf_panel))
+            deploy_content.controls.append(method_panels.get(deploy_method.value,gh_panel))
             page.update()
 
         deploy_method=ft.Dropdown(label="デプロイ方法",
             value=saved_method,
-            options=[ft.DropdownOption(m) for m in ["Cloudflare Pages","SSH (rsync)","FTP / FTPS"]],
+            options=[ft.DropdownOption(m) for m in ["GitHub Pages","Cloudflare Pages","SSH (rsync)","FTP / FTPS"]],
             border_color=theme["border"],focused_border_color=theme["accent"],
             bgcolor=theme["surface"],text_style=ft.TextStyle(color=theme["text"],size=13),
             label_style=ft.TextStyle(color=theme["text2"],size=12),border_radius=8,
             on_change=_switch_method)
-        deploy_content.controls.append(method_panels.get(saved_method,cf_panel))
+        deploy_content.controls.append(method_panels.get(saved_method,gh_panel))
 
         tab_deploy=ft.Container(content=ft.Column([
             ft.Container(content=ft.Column([
