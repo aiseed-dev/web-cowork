@@ -87,12 +87,12 @@ Claude Agent SDK に渡すシステムプロンプトの「テンプレート固
 
 1. **役割定義** — 「あなたは○○の制作専門デザイナーです」
 2. **デザイン指示** — フォント、カラーパレット、レイアウトの方針
-3. **画像指示** — Unsplash の photo ID やキーワード
+3. **画像指示** — digiKam 連携の説明（画像は images/ に WebP で配置される）
 4. **トーン** — 文章のトーン＆マナー
 
 ```json
 {
-  "system_prompt_context": "あなたはカフェのHP制作デザイナーです。\n\n## デザイン\nGoogle Fonts: 'Playfair Display'（見出し）、'Noto Sans JP'（本文）\nカラー: ブラウン、クリーム、深緑\n\n## 画像\nUnsplash: coffee, cafe interior, latte art\n\n## トーン\n温かく、くつろげる雰囲気。メニューは美味しそうに。"
+  "system_prompt_context": "あなたはカフェのHP制作デザイナーです。\n\n## デザイン\nGoogle Fonts: 'Playfair Display'（見出し）、'Noto Sans JP'（本文）\nカラー: ブラウン、クリーム、深緑\n\n## 画像\n画像は digiKam で管理されており、images/ ディレクトリに WebP 形式で配置されています。\n画像が指定されていないセクションは、テキストのみで魅力的にレイアウトしてください。\n\n## トーン\n温かく、くつろげる雰囲気。メニューは美味しそうに。"
 }
 ```
 
@@ -261,7 +261,7 @@ Claude Agent SDK に渡すシステムプロンプトの「テンプレート固
     "surface": "#221e18",
     "border": "#3a342e"
   },
-  "system_prompt_context": "あなたはカフェのHP制作デザイナーです。\n温かみのあるデザインで、コーヒーの香りが伝わるような雰囲気を。\nGoogle Fonts: 'Playfair Display'(見出し), 'Noto Sans JP'(本文)\nUnsplash: coffee, cafe, latte art",
+  "system_prompt_context": "あなたはカフェのHP制作デザイナーです。\n温かみのあるデザインで、コーヒーの香りが伝わるような雰囲気を。\nGoogle Fonts: 'Playfair Display'(見出し), 'Noto Sans JP'(本文)\n画像は digiKam から選択され images/ に WebP で配置されます。",
   "data_sections": [
     {
       "id": "basic",

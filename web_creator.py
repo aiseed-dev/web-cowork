@@ -607,11 +607,11 @@ pure HTML/CSS/JS でオリジナルのサイトを生成してください。テ
 - データが不足していてもビルドを中断せず、必ずファイルを出力してください。
 
 ## 画像の取り扱い
-- ユーザーがアップロードした画像は images/ ディレクトリにあります
-- site_dataの各フィールドで "images/xxx.jpg" のようなパスが指定されている場合、その画像を使用してください
-- 複数画像は "images/a.jpg,images/b.jpg" のカンマ区切り形式です
-- ユーザー画像がない項目は、system_prompt_contextの指示に従いUnsplash等のフリー画像を使用してください
-- img タグには必ず alt 属性を適切に設定してください
+- 画像は digiKam で管理されており、images/ ディレクトリに最適化済みの WebP で配置されています
+- site_dataの各フィールドで "images/xxx.webp" のようなパスが指定されている場合、その画像を使用してください
+- 複数画像は "images/a.webp,images/b.webp" のカンマ区切り形式です
+- 画像が未選択の項目にはプレースホルダーを使わず、そのセクションをテキストのみで構成してください
+- img タグには必ず alt 属性を設定してください（digiKam のキャプション情報が site_data に含まれる場合はそれを使用）
 
 ## 複数ページ共通ルール
 1. 全ページで共通のヘッダー（ナビゲーション）とフッターを持つ
@@ -818,61 +818,31 @@ def main(page: ft.Page):
                 return ft.Row([tf, ft.IconButton(icon=ft.Icons.CALENDAR_MONTH,
                     icon_color=theme["accent"], icon_size=20, on_click=_pick_dt)], spacing=4, expand=expand)
             elif ftype == "image":
-                # 画像フィールド: サムネイルプレビュー + ファイル選択ボタン
+                # 画像フィールド: digiKam から選択 + プレビュー
                 img_path_field = ft.TextField(value=str(val) if val else "", visible=False)
                 img_preview = ft.Image(src=str(val) if val else "", width=160, height=120,
                     fit=ft.ImageFit.COVER, border_radius=8, visible=bool(val))
                 img_label = ft.Text(
-                    os.path.basename(str(val)) if val else "画像を選択",
+                    os.path.basename(str(val)) if val else "digiKam から選択",
                     size=11, color=theme["text2"], max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
                 multiple = f.get("multiple", False)
 
-                def _handle_img_pick(files, ipf=img_path_field, ip=img_preview, il=img_label, mult=multiple):
-                    if not files: return
-                    images_dir = output_dir / "images"
-                    if mult:
-                        paths = []
-                        for fi in files:
-                            rel = optimize_image(Path(fi.path), images_dir)
-                            paths.append(rel)
-                        ipf.value = ",".join(paths)
-                        ip.src = str(output_dir / paths[0])
-                        ip.visible = True
-                        il.value = f"{len(paths)}枚選択済み"
-                    else:
-                        fi = files[0]
-                        rel = optimize_image(Path(fi.path), images_dir)
-                        ipf.value = rel
-                        ip.src = str(output_dir / rel)
-                        ip.visible = True
-                        il.value = os.path.basename(rel)
-                    page.update()
-
-                picker = ft.FilePicker()
-                page.overlay.append(picker)
-                exts = ["png", "jpg", "jpeg", "gif", "webp", "svg"]
-                async def _do_pick_img(e, p=picker, m=multiple):
-                    files = await p.pick_files(
-                        dialog_title="画像を選択", allowed_extensions=exts,
-                        allow_multiple=m)
-                    _handle_img_pick(files, mult=m)
-                pick_btn = ft.IconButton(icon=ft.Icons.ADD_PHOTO_ALTERNATE,
-                    icon_color=theme["accent"], icon_size=24, tooltip="画像を選択",
-                    on_click=_do_pick_img)
-                # digiKam ボタン
                 def _open_dk(e, ipf=img_path_field, ip=img_preview, il=img_label, mult=multiple):
                     def _on_dk_select(paths, dk_images):
                         if mult:
                             ipf.value = ",".join(paths)
                             ip.src = str(output_dir / paths[0])
                             ip.visible = True
-                            il.value = f"{len(paths)}枚選択済み (digiKam)"
+                            il.value = f"{len(paths)}枚選択済み"
+                            # 全画像のキャプションを保存
+                            captions = [im.get("caption", "") for im in dk_images if im.get("caption")]
+                            if captions:
+                                ipf.data = captions
                         else:
                             ipf.value = paths[0]
                             ip.src = str(output_dir / paths[0])
                             ip.visible = True
                             il.value = os.path.basename(paths[0])
-                            # キャプションがあれば alt 用に保存
                             if dk_images and dk_images[0].get("caption"):
                                 ipf.data = dk_images[0]["caption"]
                         page.update()
@@ -881,13 +851,13 @@ def main(page: ft.Page):
                     icon_color=theme["accent"], icon_size=24, tooltip="digiKam から選択",
                     on_click=_open_dk)
                 def _clear_img(e, ipf=img_path_field, ip=img_preview, il=img_label):
-                    ipf.value = ""; ip.visible = False; il.value = "画像を選択"; page.update()
+                    ipf.value = ""; ip.visible = False; il.value = "digiKam から選択"; page.update()
                 clear_btn = ft.IconButton(icon=ft.Icons.CLEAR, icon_color=theme["text2"],
                     icon_size=16, tooltip="クリア", on_click=_clear_img)
                 return ft.Column([
                     ft.Text(f["label"], size=12, color=theme["text2"]),
                     img_preview,
-                    ft.Row([pick_btn, dk_btn, il, clear_btn], spacing=4),
+                    ft.Row([dk_btn, il, clear_btn], spacing=4),
                     img_path_field,
                 ], spacing=4, expand=expand)
             elif ftype == "markdown":
