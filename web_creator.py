@@ -123,6 +123,19 @@ def main(page: ft.Page):
                     ft.Button(content=ft.Text("作成"), bgcolor=C("accent"),
                         color="white", height=44, on_click=_create),
                 ], spacing=8),
+                ft.Container(height=16),
+                # プロジェクトを開く
+                ft.Button(
+                    content=ft.Row([
+                        ft.Icon(ft.Icons.FOLDER_OPEN_OUTLINED, color=C("accent"), size=20),
+                        ft.Text("プロジェクトを開く", size=14, color=C("text")),
+                    ], spacing=8, alignment=ft.MainAxisAlignment.CENTER),
+                    bgcolor=C("surface"), height=44,
+                    style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=8),
+                                         side=ft.BorderSide(1, C("border"))),
+                    on_click=lambda e: open_project_picker.get_directory_path(
+                        dialog_title="プロジェクトフォルダを選択"),
+                ),
                 ft.Container(height=32),
                 # 既存プロジェクト
                 *([ ft.Text("既存プロジェクト", size=14, weight=ft.FontWeight.W_600, color=C("text")),
@@ -1619,6 +1632,19 @@ def main(page: ft.Page):
             alignment=ft.Alignment.TOP_CENTER,
         ))
         page.update()
+
+    # ── FilePicker for "Open Project" ──
+    def _on_open_project_result(e: ft.FilePickerResultEvent):
+        if not e.path: return
+        proj_dir = Path(e.path)
+        if (proj_dir / "site_data.json").exists():
+            load_project(proj_dir)
+        else:
+            page.open(ft.SnackBar(ft.Text("site_data.json が見つかりません。有効なプロジェクトフォルダを選択してください。")))
+            page.update()
+
+    open_project_picker = ft.FilePicker(on_result=_on_open_project_result)
+    page.overlay.append(open_project_picker)
 
     # ── Start ──
     page.add(content_area)
