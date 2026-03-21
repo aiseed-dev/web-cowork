@@ -96,21 +96,6 @@
       ]
     },
     {
-      "id": "blog",
-      "title": "ブログ記事",
-      "type": "list",
-      "item_label_key": "title",
-      "item_subtitle_template": "{category}",
-      "fields": [
-        {"key": "title", "label": "記事タイトル"},
-        {"key": "date", "label": "投稿日", "type": "date"},
-        {"key": "category", "label": "カテゴリ", "choices": ["栽培日記", "レシピ", "イベント報告", "農園のこと", "種の話", "その他"]},
-        {"key": "thumbnail", "label": "サムネイル画像", "type": "image", "hint": "digiKam から記事のサムネイル画像を選択"},
-        {"key": "summary", "label": "要約（一覧表示用）", "multiline": true},
-        {"key": "content", "label": "本文", "type": "markdown", "hint": "マークダウン記法で記述。## 見出し、**太字**、- リスト 等"}
-      ]
-    },
-    {
       "id": "news",
       "title": "お知らせ",
       "type": "list",
@@ -148,7 +133,6 @@
     {"filename": "index.html", "title": "トップページ", "description": "ヒーロー画像、農園の紹介、最新のお知らせ"},
     {"filename": "vegetables.html", "title": "野菜一覧", "description": "全品目カード、在来種/固定種バッジ、旬カレンダー"},
     {"filename": "philosophy.html", "title": "栽培のこだわり", "description": "土づくり、種、無農薬のストーリー"},
-    {"filename": "blog.html", "title": "ブログ", "description": "栽培日記、レシピ、農園の日常"},
     {"filename": "events.html", "title": "イベント", "description": "マルシェ出店、農園体験、ワークショップの案内"},
     {"filename": "buy.html", "title": "購入方法", "description": "直売所・マルシェ・通販の案内"},
     {"filename": "contact.html", "title": "お問い合わせ", "description": "メールフォーム、SNSリンク"}
@@ -161,7 +145,6 @@
     "items": [],
     "sales": [],
     "events": [],
-    "blog": [],
     "news": [],
     "seo": {"ga_id": "", "gtm_id": "", "meta_description": "", "meta_keywords": "", "og_image": "", "favicon": "", "structured_data_type": "LocalBusiness", "noindex_pages": ""}
   }

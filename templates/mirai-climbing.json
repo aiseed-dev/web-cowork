@@ -104,21 +104,6 @@
       ]
     },
     {
-      "id": "blog",
-      "title": "ブログ記事",
-      "type": "list",
-      "item_label_key": "title",
-      "item_subtitle_template": "{category}",
-      "fields": [
-        {"key": "title", "label": "記事タイトル"},
-        {"key": "date", "label": "投稿日", "type": "date"},
-        {"key": "category", "label": "カテゴリ", "choices": ["セッションレポート", "エリア紹介", "ギア・装備", "トレーニング", "安全・マナー", "その他"]},
-        {"key": "thumbnail", "label": "サムネイル画像", "type": "image", "hint": "digiKam から記事のサムネイル画像を選択"},
-        {"key": "summary", "label": "要約", "multiline": true},
-        {"key": "content", "label": "本文", "type": "markdown", "hint": "## 見出し、**太字**、- リスト、![画像](url) 等"}
-      ]
-    },
-    {
       "id": "news",
       "title": "お知らせ",
       "type": "list",
@@ -156,7 +141,6 @@
     {"filename": "index.html", "title": "トップページ", "description": "ヒーロー、グループ紹介、最新のお知らせ"},
     {"filename": "areas.html", "title": "活動エリア", "description": "岩場一覧、岩質/グレード/ローカルルール"},
     {"filename": "events.html", "title": "イベント", "description": "定例活動＋イベントカレンダー"},
-    {"filename": "blog.html", "title": "ブログ", "description": "セッションレポート、エリア紹介記事"},
     {"filename": "join.html", "title": "参加案内", "description": "はじめての方へ、装備、費用、保険"},
     {"filename": "contact.html", "title": "お問い合わせ", "description": "メール、SNSリンク"}
   ],
@@ -169,7 +153,6 @@
     "join_info": {"how_to_join": "SNSからお気軽にご連絡ください", "requirements": "初心者大歓迎", "fee": "", "insurance": ""},
     "mirai_climbing": {"show_badge": true, "topo_link": ""},
     "event_calendar": [],
-    "blog": [],
     "news": [],
     "seo": {"ga_id": "", "gtm_id": "", "meta_description": "", "meta_keywords": "", "og_image": "", "favicon": "", "structured_data_type": "Organization", "noindex_pages": ""}
   }

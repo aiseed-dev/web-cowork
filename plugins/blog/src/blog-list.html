@@ -1,0 +1,139 @@
+<!-- ブログ一覧ページ — Claude が参考にするリファレンス実装 -->
+
+<style>
+/* --- ブログ一覧 --- */
+.blog-header {
+  margin-bottom: 32px;
+}
+.blog-header h1 {
+  font-size: 28px;
+  margin-bottom: 8px;
+}
+
+/* カテゴリフィルタ */
+.blog-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.blog-filter button {
+  padding: 6px 16px;
+  border: 1px solid var(--border, #333);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--text2, #888);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.blog-filter button.active,
+.blog-filter button:hover {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+/* 記事カードグリッド */
+.blog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 24px;
+}
+
+.blog-card {
+  border: 1px solid var(--border, #eee);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.blog-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+}
+
+.blog-card-thumbnail {
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+}
+.blog-card-thumbnail.placeholder {
+  background: var(--surface, #f5f5f5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text2, #aaa);
+  font-size: 40px;
+}
+
+.blog-card-body {
+  padding: 16px;
+}
+.blog-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--text2, #888);
+}
+.blog-card-category {
+  background: var(--accent, #6c8ee0);
+  color: #fff;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+}
+.blog-card-title {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  line-height: 1.4;
+}
+.blog-card-title a {
+  color: var(--text, #333);
+  text-decoration: none;
+}
+.blog-card-title a:hover {
+  color: var(--accent);
+}
+.blog-card-excerpt {
+  font-size: 14px;
+  color: var(--text2, #666);
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* レスポンシブ */
+@media (max-width: 768px) {
+  .blog-grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
+
+<!-- カテゴリフィルタ -->
+<div class="blog-filter" id="blog-filter">
+  <button class="active" data-category="all">すべて</button>
+  <!-- カテゴリボタンは JS で動的生成 -->
+</div>
+
+<!-- 記事グリッド -->
+<div class="blog-grid" id="blog-grid">
+  <!-- 各記事カード -->
+  <article class="blog-card" data-category="栽培日記">
+    <img class="blog-card-thumbnail" src="images/thumbs/post-thumb.webp" alt="記事タイトル" loading="lazy">
+    <div class="blog-card-body">
+      <div class="blog-card-meta">
+        <span class="blog-card-category">栽培日記</span>
+        <time>2026-03-15</time>
+      </div>
+      <h2 class="blog-card-title"><a href="blog/first-post.html">初めての自然栽培トマト</a></h2>
+      <p class="blog-card-excerpt">今年初めて自然栽培に挑戦したトマトが、ようやく赤く色づきました。...</p>
+    </div>
+  </article>
+  <!-- ...繰り返し -->
+</div>

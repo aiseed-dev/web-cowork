@@ -394,17 +394,6 @@ def list_templates():
             except: pass
     return tpls
 
-# ── Blog core ──
-BLOG_POST_FIELDS = [
-    {"key": "title", "label": "タイトル"},
-    {"key": "slug", "label": "スラッグ", "hint": "例: my-first-post（URLに使用）"},
-    {"key": "date", "label": "公開日", "type": "date"},
-    {"key": "category", "label": "カテゴリ"},
-    {"key": "tags", "label": "タグ", "hint": "カンマ区切り"},
-    {"key": "excerpt", "label": "抜粋", "multiline": True},
-    {"key": "content", "label": "本文", "type": "markdown"},
-    {"key": "status", "label": "ステータス", "choices": ["publish", "draft"]},
-]
 
 def import_wordpress_xml(xml_path):
     """WordPress WXR (eXtended RSS) をパースしてブログ記事リストを返す"""
@@ -496,34 +485,6 @@ def create_tools(project_dir):
     return create_sdk_mcp_server(name="aiseed", version="1.0.0",
                                   tools=[get_site_data, get_deploy_config, save_deploy_config, log_action])
 
-def _build_blog_prompt(blog_posts):
-    if not blog_posts:
-        return ""
-    published = [p for p in blog_posts if p.get("status") == "publish"]
-    if not published:
-        return ""
-    post_list = "\n".join(
-        f"  - blog/{p['slug']}.html — 「{p['title']}」({p.get('date','')}) [{p.get('category','')}]"
-        for p in published
-    )
-    return f"""
-## ブログ機能
-site_dataの「blog」配列に{len(published)}件のブログ記事があります。
-
-### 生成するファイル
-- blog.html — 記事一覧ページ（タイトル・日付・抜粋・カテゴリ付き、新しい順）
-- 各記事の個別ページ:
-{post_list}
-
-### ブログ生成ルール
-1. blog.html は記事カード一覧。各カードから blog/{{slug}}.html にリンク
-2. 個別記事ページは共通ヘッダー・フッター付き。前後記事へのリンクも含む
-3. 記事本文のHTMLはそのまま使用（WordPressからインポートされたHTML含む）
-4. カテゴリがある場合はフィルタリング機能を追加
-5. blog/ ディレクトリ内に個別記事HTMLを配置
-6. ナビゲーションに「ブログ」リンクを含める
-"""
-
 def build_system_prompt(output_dir, pages, context, wp_theme_ref=None, blog_posts=None, site_url="", seo_data=None):
     if not pages:
         pages = [{"filename": "index.html", "title": "トップページ", "description": "メインページ"}]
@@ -601,7 +562,6 @@ pure HTML/CSS/JS でオリジナルのサイトを生成してください。テ
 ユーザーが定義したページ構成に従ってください。
 {wp_ref_section}
 {seo_section}
-{_build_blog_prompt(blog_posts)}
 ## データ不足時の対応
 - データが空欄・未入力の項目がある場合は、テンプレートに合った自然なプレースホルダーテキストを使用してサイトを生成してください。
 - データが不足していてもビルドを中断せず、必ずファイルを出力してください。
@@ -756,7 +716,7 @@ def main(page: ft.Page):
             tpl = dict(DEFAULT_TPL)
         current_template["ref"] = tpl
         is_building = False
-        show_editor(proj_dir, tpl, initial_tab=2)
+        show_editor(proj_dir, tpl, initial_tab=1)
 
     # ━━━ Editor UI (dynamic from template) ━━━
     def show_editor(proj_dir, tpl, initial_tab=0):
@@ -1092,7 +1052,40 @@ def main(page: ft.Page):
                         content=ft.Row([ft.Icon(ft.Icons.PHOTO_LIBRARY, size=16), ft.Text("digiKam 一括インポート")], spacing=4),
                         bgcolor=theme["accent"], color="white", on_click=_dk_bulk_import))
 
-                sections_ui.append(_sec(sec["title"], [lc, ft.Row(list_btns, spacing=8)]))
+                # WordPress XML インポートボタン（blog セクションのみ）
+                if sid == "blog":
+                    wp_picker = ft.FilePicker()
+                    page.overlay.append(wp_picker)
+                    def _wp_import(e, sid=sid, sec=sec, lc=lc, picker=wp_picker):
+                        async def _do():
+                            files = await picker.pick_files(
+                                dialog_title="WordPress XMLファイルを選択",
+                                allowed_extensions=["xml"])
+                            if not files: return
+                            try:
+                                posts = import_wordpress_xml(files[0].path)
+                                if not posts:
+                                    add_log("⚠ 記事が見つかりません", "#eab308"); return
+                                existing = data.get(sid, [])
+                                existing_slugs = {p.get("slug") for p in existing}
+                                added = 0
+                                for p in posts:
+                                    if p["slug"] not in existing_slugs:
+                                        existing.append(p)
+                                        added += 1
+                                data[sid] = existing
+                                save_json(proj_dir / "site_data.json", data)
+                                _rebuild_list(sid, list_containers[sid], sec)
+                                add_log(f"✅ WordPress インポート: {added}件追加（{len(posts)}件中）", theme["green"])
+                            except Exception as ex:
+                                add_log(f"❌ インポートエラー: {ex}", "#ef4444")
+                            page.update()
+                        page.run_task(_do)
+                    list_btns.append(ft.Button(
+                        content=ft.Row([ft.Icon(ft.Icons.UPLOAD_FILE, size=16), ft.Text("WordPress インポート")], spacing=4),
+                        bgcolor=theme["surface"], color=theme["text"], on_click=_wp_import))
+
+                sections_ui.append(_sec(sec["title"], [lc, ft.Row(list_btns, spacing=8, wrap=True)]))
 
         # ── Pages UI ──
         page_cards = ft.Column(spacing=6)
@@ -1276,8 +1269,8 @@ def main(page: ft.Page):
                             _ctx += f"\n\n## プラグイン: {_plg.get('plugin_name','')}\n{instr}"
                     sys_prompt=build_system_prompt(str(output_dir.resolve()),data.get("pages",[]),
                         _ctx, data.get("wp_theme_ref"),
-                        data.get("blog",[]), data.get("site",{}).get("url",""),
-                        data.get("seo",{}))
+                        site_url=data.get("site",{}).get("url",""),
+                        seo_data=data.get("seo",{}))
                     opts=ClaudeAgentOptions(system_prompt=sys_prompt,
                         allowed_tools=["Read","Write","Edit","Bash",
                             "mcp__aiseed__get_site_data","mcp__aiseed__get_deploy_config",
@@ -1831,142 +1824,16 @@ def main(page: ft.Page):
                 border=ft.Border.all(1,theme["border"]),width=600),
         ],horizontal_alignment=ft.CrossAxisAlignment.CENTER,scroll=ft.ScrollMode.AUTO),expand=True,padding=ft.Padding.all(20))
 
-        # ── Blog Tab ──
-        blog_list_ui = ft.Column(spacing=6)
-        blog_count_text = ft.Text("", size=12, color=theme["text2"])
-
-        def _rebuild_blog_list():
-            blog_list_ui.controls.clear()
-            posts = data.get("blog", [])
-            pub = [p for p in posts if p.get("status") == "publish"]
-            blog_count_text.value = f"{len(posts)}件の記事（公開: {len(pub)}件）"
-            for i, post in enumerate(posts):
-                idx = i
-                status_icon = "🟢" if post.get("status") == "publish" else "📝"
-                def _del_post(e, idx=idx):
-                    data["blog"].pop(idx)
-                    save_json(proj_dir / "site_data.json", data)
-                    _rebuild_blog_list(); page.update()
-                def _edit_post(e, idx=idx):
-                    _open_blog_edit_dlg(idx)
-                blog_list_ui.controls.append(ft.Container(
-                    content=ft.Row([
-                        ft.Column([
-                            ft.Text(f"{status_icon} {post.get('title','無題')}", size=13,
-                                weight=ft.FontWeight.W_600, color=theme["text"]),
-                            ft.Text(f"{post.get('date','')}  {post.get('category','')}", size=11, color=theme["text2"]),
-                        ], expand=True, spacing=2),
-                        ft.Row([
-                            ft.IconButton(icon=ft.Icons.EDIT_OUTLINED, icon_color=theme["text2"], icon_size=16, on_click=_edit_post),
-                            ft.IconButton(icon=ft.Icons.DELETE_OUTLINE, icon_color=theme["text2"], icon_size=16, on_click=_del_post),
-                        ], spacing=0),
-                    ]),
-                    bgcolor=theme["surface"], border_radius=8, padding=ft.Padding.all(10),
-                    border=ft.Border.all(1, theme["border"])))
-        _rebuild_blog_list()
-
-        def _make_blog_dlg(edit_idx=None):
-            existing = data.get("blog", [])[edit_idx] if edit_idx is not None else {}
-            is_edit = edit_idx is not None
-            dlg_fields = {}
-            dlg_controls = []
-            for f in BLOG_POST_FIELDS:
-                val = existing.get(f["key"], f.get("default", "")) if is_edit else ""
-                w = _make_widget(f, val, theme, expand=True)
-                dlg_fields[f["key"]] = w
-                dlg_controls.append(w)
-            def _save_post(e):
-                post = {}
-                for f in BLOG_POST_FIELDS:
-                    post[f["key"]] = _get_widget_value(dlg_fields[f["key"]])
-                if not post.get("title"): return
-                if not post.get("slug"):
-                    post["slug"] = re.sub(r'[^a-z0-9]+', '-', post["title"].lower()).strip('-') or "post"
-                if not post.get("status"): post["status"] = "draft"
-                if is_edit:
-                    data["blog"][edit_idx] = post
-                else:
-                    data.setdefault("blog", []).append(post)
-                save_json(proj_dir / "site_data.json", data)
-                _rebuild_blog_list()
-                add_log(f"✅ {'更新' if is_edit else '追加'}: {post['title']}", theme["green"])
-                dlg.open = False; page.update()
-            dlg = ft.AlertDialog(
-                title=ft.Text(f"記事を{'編集' if is_edit else '追加'}", size=16, weight=ft.FontWeight.W_600),
-                content=ft.Container(width=560, content=ft.Column(dlg_controls, spacing=10,
-                    scroll=ft.ScrollMode.AUTO, height=500)),
-                actions=[
-                    ft.TextButton(content=ft.Text("キャンセル"),
-                        on_click=lambda e: (setattr(dlg, 'open', False), page.update())),
-                    ft.Button(content=ft.Text("保存" if is_edit else "追加"),
-                        bgcolor=theme["accent"], color="white", on_click=_save_post)])
-            return dlg
-
-        def _open_blog_add_dlg(e):
-            dlg = _make_blog_dlg()
-            page.overlay.append(dlg); dlg.open = True; page.update()
-        def _open_blog_edit_dlg(idx):
-            dlg = _make_blog_dlg(edit_idx=idx)
-            page.overlay.append(dlg); dlg.open = True; page.update()
-
-        # WordPress XMLインポート
-        def _handle_wp_import(files):
-            if not files: return
-            fpath = files[0].path
-            try:
-                posts = import_wordpress_xml(fpath)
-                if not posts:
-                    add_log("⚠ 記事が見つかりませんでした", "#eab308"); return
-                existing = data.get("blog", [])
-                existing_slugs = {p.get("slug") for p in existing}
-                added = 0
-                for p in posts:
-                    if p["slug"] not in existing_slugs:
-                        existing.append(p)
-                        added += 1
-                data["blog"] = existing
-                save_json(proj_dir / "site_data.json", data)
-                _rebuild_blog_list()
-                add_log(f"✅ WordPress インポート完了: {added}件追加（{len(posts)}件中）", theme["green"])
-            except Exception as ex:
-                add_log(f"❌ インポートエラー: {ex}", "#ef4444")
-            page.update()
-
-        wp_import_picker = ft.FilePicker()
-        page.overlay.append(wp_import_picker)
-
-        async def _do_wp_import():
-            files = await wp_import_picker.pick_files(
-                dialog_title="WordPress XMLファイルを選択",
-                allowed_extensions=["xml"])
-            _handle_wp_import(files)
-
-        tab_blog = ft.Container(content=ft.Column([
-            ft.Row([
-                ft.Text("ブログ記事", size=16, weight=ft.FontWeight.W_700, color=theme["text"]),
-                blog_count_text,
-            ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-            ft.Divider(color=theme["border"]),
-            ft.Row([
-                ft.Button(content=ft.Text("＋ 記事を追加"), bgcolor=theme["accent"], color="white",
-                    height=36, on_click=_open_blog_add_dlg),
-                ft.Button(content=ft.Text("📥 WordPress インポート"), bgcolor=theme["surface"],
-                    color=theme["text"], height=36,
-                    on_click=lambda e: page.run_task(lambda: _do_wp_import())),
-            ], spacing=8),
-            blog_list_ui,
-        ], spacing=10, scroll=ft.ScrollMode.AUTO), expand=True, padding=ft.Padding.all(20))
-
         # ── Tabs ──
         tab_bar=ft.TabBar(
-            tabs=[ft.Tab(label="📋 データ"),ft.Tab(label="📝 ブログ"),ft.Tab(label="⚡ ビルド"),ft.Tab(label="☁️ デプロイ")],
+            tabs=[ft.Tab(label="📋 データ"),ft.Tab(label="⚡ ビルド"),ft.Tab(label="☁️ デプロイ")],
             label_color=theme["accent"],unselected_label_color=theme["text2"],
             indicator_color=theme["accent"],divider_color=theme["border"],
             label_padding=ft.Padding.symmetric(horizontal=16,vertical=8),
             label_text_style=ft.TextStyle(size=13,weight=ft.FontWeight.W_600))
-        tab_view=ft.TabBarView(controls=[tab_data,tab_blog,tab_build,tab_deploy],expand=True)
+        tab_view=ft.TabBarView(controls=[tab_data,tab_build,tab_deploy],expand=True)
         tabs=ft.Tabs(selected_index=initial_tab,animation_duration=200,
-            content=ft.Column([tab_bar,tab_view],expand=True),length=4,expand=True)
+            content=ft.Column([tab_bar,tab_view],expand=True),length=3,expand=True)
 
         header=ft.Container(content=ft.Row([
             ft.Row([
