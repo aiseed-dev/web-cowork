@@ -1,0 +1,99 @@
+<!-- イベントカレンダー: リスト表示 参照テンプレート -->
+<section class="ec-list" id="eventList">
+  <div class="ec-list-items">
+
+    <!-- イベントカード例: 通常 -->
+    <a href="events/strawberry-picking.html" class="ec-card" data-category="体験" data-date="2026-04-05">
+      <div class="ec-card-thumb">
+        <img src="images/strawberry.webp" alt="いちご狩り体験" loading="lazy">
+        <span class="ec-card-badge" style="background:#4caf50">体験</span>
+      </div>
+      <div class="ec-card-body">
+        <h3 class="ec-card-title">いちご狩り体験</h3>
+        <div class="ec-card-meta">
+          <span class="ec-card-date">📅 2026年4月5日（日）10:00〜15:00</span>
+          <span class="ec-card-location">📍 第2農園ハウス</span>
+        </div>
+        <p class="ec-card-desc">甘くて大粒のいちごを好きなだけ収穫できます。お子様連れ歓迎。</p>
+        <div class="ec-card-footer">
+          <span class="ec-card-price">💰 大人1,500円 / 子供800円</span>
+          <span class="ec-card-capacity">👥 残り12名</span>
+        </div>
+      </div>
+    </a>
+
+    <!-- イベントカード例: 満員 -->
+    <a href="events/miso-workshop.html" class="ec-card ec-card-full" data-category="ワークショップ" data-date="2026-04-12">
+      <div class="ec-card-thumb">
+        <img src="images/miso.webp" alt="味噌づくりワークショップ" loading="lazy">
+        <span class="ec-card-badge" style="background:#2196f3">ワークショップ</span>
+        <span class="ec-card-status-badge">満員</span>
+      </div>
+      <div class="ec-card-body">
+        <h3 class="ec-card-title">味噌づくりワークショップ</h3>
+        <div class="ec-card-meta">
+          <span class="ec-card-date">📅 2026年4月12日（日）13:00〜16:00</span>
+          <span class="ec-card-location">📍 加工場</span>
+        </div>
+        <p class="ec-card-desc">自家栽培の大豆と麹で味噌を仕込みます。</p>
+        <div class="ec-card-footer">
+          <span class="ec-card-price">💰 3,000円（材料費込み）</span>
+          <span class="ec-card-capacity">👥 満員御礼</span>
+        </div>
+      </div>
+    </a>
+
+    <!-- イベントカード例: 終了 -->
+    <div class="ec-card ec-card-ended" data-category="直売" data-date="2026-03-20">
+      <div class="ec-card-thumb">
+        <img src="images/market.webp" alt="春の直売会" loading="lazy">
+        <span class="ec-card-badge" style="background:#ff9800">直売</span>
+        <span class="ec-card-status-badge">終了</span>
+      </div>
+      <div class="ec-card-body">
+        <h3 class="ec-card-title">春の直売会</h3>
+        <div class="ec-card-meta">
+          <span class="ec-card-date">📅 2026年3月20日（金）9:00〜12:00</span>
+          <span class="ec-card-location">📍 道の駅○○ 特設テント</span>
+        </div>
+        <p class="ec-card-desc">春野菜の詰め合わせを特別価格で販売しました。</p>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<style>
+.ec-list-items { display: flex; flex-direction: column; gap: 16px; }
+
+.ec-card { display: flex; gap: 16px; background: var(--surface, #fff); border: 1px solid var(--border, #eee);
+  border-radius: 12px; overflow: hidden; text-decoration: none; color: inherit;
+  transition: box-shadow 0.2s, transform 0.15s; }
+.ec-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.1); transform: translateY(-2px); }
+
+.ec-card-thumb { position: relative; width: 200px; min-height: 160px; flex-shrink: 0; }
+.ec-card-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.ec-card-badge { position: absolute; top: 8px; left: 8px; color: #fff; font-size: 0.75rem;
+  font-weight: 600; padding: 3px 10px; border-radius: 12px; }
+.ec-card-status-badge { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.7);
+  color: #fff; font-size: 0.75rem; font-weight: 600; padding: 3px 10px; border-radius: 12px; }
+
+.ec-card-body { display: flex; flex-direction: column; gap: 6px; padding: 16px; flex: 1; }
+.ec-card-title { font-size: 1.1rem; font-weight: 700; margin: 0; }
+.ec-card-meta { display: flex; flex-direction: column; gap: 2px; font-size: 0.85rem;
+  color: var(--text-secondary, #666); }
+.ec-card-desc { font-size: 0.9rem; color: var(--text-secondary, #555); line-height: 1.5;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ec-card-footer { display: flex; gap: 16px; font-size: 0.85rem; margin-top: auto;
+  color: var(--text-secondary, #666); }
+
+/* 満員・終了 */
+.ec-card-full { opacity: 0.75; }
+.ec-card-ended { opacity: 0.5; pointer-events: none; }
+
+/* レスポンシブ: モバイル */
+@media (max-width: 640px) {
+  .ec-card { flex-direction: column; }
+  .ec-card-thumb { width: 100%; min-height: 140px; max-height: 180px; }
+}
+</style>
