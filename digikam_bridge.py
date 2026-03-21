@@ -343,3 +343,59 @@ def get_db_stats(db_path: Path) -> dict:
         return {"images": img_count, "albums": album_count, "tags": tag_count}
     finally:
         conn.close()
+
+
+# ── ギャラリー向け一括エクスポート ──
+
+def export_for_gallery(db_path: Path, image_ids: list[int]) -> list[dict]:
+    """選択した画像をギャラリーテンプレート用のデータに変換。
+    Returns: [{"photo": "", "caption": str, "tags": str, "date": str, "rating": str}, ...]
+    """
+    rating_map = {5: "★★★★★", 4: "★★★★", 3: "★★★", 2: "★★", 1: "★", 0: "なし"}
+    conn = _connect(db_path)
+    try:
+        results = []
+        for img_id in image_ids:
+            # 基本情報
+            row = conn.execute(
+                """SELECT i.name, ar.specificPath, a.relativePath,
+                          COALESCE(ii.rating, 0) AS rating,
+                          COALESCE(ic.comment, '') AS caption,
+                          COALESCE(ii.creationDate, '') AS creation_date
+                   FROM Images i
+                   JOIN Albums a ON i.album = a.id
+                   JOIN AlbumRoots ar ON a.albumRoot = ar.id
+                   LEFT JOIN ImageInformation ii ON i.id = ii.imageid
+                   LEFT JOIN ImageComments ic ON i.id = ic.imageid AND ic.type = 1
+                   WHERE i.id = ?""",
+                (img_id,),
+            ).fetchone()
+            if not row:
+                continue
+            # タグ
+            tag_rows = conn.execute(
+                "SELECT t.name FROM ImageTags it JOIN Tags t ON it.tagid = t.id WHERE it.imageid = ?",
+                (img_id,),
+            ).fetchall()
+            tags = [t["name"] for t in tag_rows if t["name"] and t["name"] != "_Digikam_Internal_Tags_"]
+
+            # 日付をフォーマット
+            date_str = ""
+            if row["creation_date"]:
+                try:
+                    date_str = row["creation_date"][:10]  # YYYY-MM-DD
+                except (IndexError, TypeError):
+                    pass
+
+            results.append({
+                "photo": "",  # optimize_image 後にパスが入る
+                "caption": row["caption"],
+                "tags": ", ".join(tags),
+                "date": date_str,
+                "rating": rating_map.get(row["rating"], "なし"),
+                "_source_path": f"{(row['specificPath'] or '').rstrip('/')}{row['relativePath'] or ''}/{row['name']}",
+                "_image_id": img_id,
+            })
+        return results
+    finally:
+        conn.close()
