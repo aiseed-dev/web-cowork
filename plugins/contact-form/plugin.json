@@ -1,0 +1,69 @@
+{
+  "plugin_name": "お問い合わせフォーム",
+  "plugin_id": "contact-form",
+  "icon": "✉️",
+  "description": "メール不要のお問い合わせフォーム。送信データはJSONでCloudflare R2に保存され、PCのClaudeで確認・返信できます",
+  "repository": "https://github.com/aiseed-lab/aiseed-plugin-contact-form",
+  "requires": {
+    "api_keys": [
+      {"key": "cf_account_id", "label": "Cloudflare Account ID", "optional": false,
+       "hint": "デプロイ設定と同じ Account ID"},
+      {"key": "cf_api_token", "label": "Cloudflare API トークン", "optional": false,
+       "hint": "デプロイ設定と同じトークン（Workers + R2 権限が必要）"}
+    ],
+    "infrastructure": ["Cloudflare Workers (無料枠)", "Cloudflare R2 (無料枠10GB)"]
+  },
+  "data_sections": [
+    {
+      "id": "contact_form",
+      "title": "お問い合わせフォーム設定",
+      "type": "fields",
+      "fields": [
+        {"key": "heading", "label": "見出し", "hint": "例: お問い合わせ"},
+        {"key": "description", "label": "説明文", "multiline": true,
+         "hint": "例: ご質問・ご予約は以下のフォームからお気軽にどうぞ。"},
+        {"key": "success_message", "label": "送信完了メッセージ",
+         "hint": "例: お問い合わせありがとうございます。2〜3日以内にご連絡いたします。"},
+        {"key": "worker_url", "label": "Worker URL",
+         "hint": "デプロイ後に自動設定されます（手動設定も可）"}
+      ]
+    },
+    {
+      "id": "contact_fields",
+      "title": "フォーム項目",
+      "type": "list",
+      "item_label_key": "label",
+      "item_subtitle_template": "{type} / {required}",
+      "fields": [
+        {"key": "label", "label": "項目名", "hint": "例: お名前"},
+        {"key": "field_id", "label": "フィールドID", "hint": "例: name（英数字）"},
+        {"key": "type", "label": "入力タイプ", "choices": ["テキスト", "メールアドレス", "電話番号", "テキストエリア", "選択肢"]},
+        {"key": "placeholder", "label": "プレースホルダー", "hint": "例: 山田太郎"},
+        {"key": "choices", "label": "選択肢（選択肢タイプの場合）", "hint": "カンマ区切り。例: 予約,質問,その他"},
+        {"key": "required", "label": "必須", "choices": ["必須", "任意"]}
+      ]
+    }
+  ],
+  "default_data": {
+    "contact_form": {
+      "heading": "お問い合わせ",
+      "description": "ご質問・ご予約は以下のフォームからお気軽にどうぞ。",
+      "success_message": "お問い合わせありがとうございます。2〜3日以内にご連絡いたします。",
+      "worker_url": ""
+    },
+    "contact_fields": [
+      {"label": "お名前", "field_id": "name", "type": "テキスト", "placeholder": "山田太郎", "choices": "", "required": "必須"},
+      {"label": "メールアドレス", "field_id": "email", "type": "メールアドレス", "placeholder": "example@mail.com", "choices": "", "required": "必須"},
+      {"label": "電話番号", "field_id": "phone", "type": "電話番号", "placeholder": "090-1234-5678", "choices": "", "required": "任意"},
+      {"label": "お問い合わせ種別", "field_id": "category", "type": "選択肢", "placeholder": "", "choices": "ご予約,商品について,見学・体験,その他", "required": "必須"},
+      {"label": "メッセージ", "field_id": "message", "type": "テキストエリア", "placeholder": "お問い合わせ内容をご記入ください", "choices": "", "required": "必須"}
+    ]
+  },
+  "settings": [
+    {"key": "r2_bucket", "label": "R2 バケット名（問い合わせ保存先）", "type": "text", "default": "contact-inbox"},
+    {"key": "page_filename", "label": "フォームページのファイル名", "type": "text", "default": "contact.html"},
+    {"key": "embed_in_index", "label": "トップページにもフォームを埋め込む", "type": "checkbox", "default": false},
+    {"key": "spam_protection", "label": "スパム対策（ハニーポット）", "type": "checkbox", "default": true}
+  ],
+  "instructions": "src/ のコードを参考に、サイトにお問い合わせフォーム機能を組み込んでください。\n\n## 仕組み\nこのフォームはメールを使いません。送信データは Cloudflare Workers 経由で R2 に JSON として保存されます。\n事業者は PC の Claude で「今日の問い合わせを確認して」と聞くだけで、内容の確認と返信文の作成ができます。\n\n## 生成するファイル\n1. contact.html（settings.page_filename）— お問い合わせページ\n2. workers/contact-worker.js — Cloudflare Workers デプロイ用スクリプト\n\n## フォームページ（contact.html）\n- src/contact-form.html を参考にレイアウト\n- site_data.contact_fields の定義に従ってフォーム項目を動的に生成\n- 各フィールドのタイプに応じた input 要素:\n  - テキスト → <input type=\"text\">\n  - メールアドレス → <input type=\"email\">\n  - 電話番号 → <input type=\"tel\">\n  - テキストエリア → <textarea>\n  - 選択肢 → <select> + <option>（choices をカンマで分割）\n- 必須フィールドに required 属性\n- settings.spam_protection が true の場合、ハニーポットフィールドを追加（display:none の input）\n- 送信は fetch() で Worker URL に POST（JSON）\n- 送信成功時: success_message を表示\n- 送信エラー時: エラーメッセージを表示\n- バリデーション: HTML5 ネイティブ + JS で二重チェック\n\n## Workers スクリプト（workers/contact-worker.js）\n- src/contact-worker.js をそのまま workers/ にコピー\n- CORS ヘッダー付き\n- POST リクエストを受け取り、JSON を R2 に保存\n- ファイル名: {timestamp}_{ランダム}.json\n- ハニーポットチェック（spam フィールドが空でなければ拒否）\n- レート制限: 同一IPから1分間に3回まで\n\n## R2 に保存される JSON の形式\n```json\n{\n  \"timestamp\": \"2026-04-01T10:30:00+09:00\",\n  \"ip\": \"xxx.xxx.xxx.xxx\",\n  \"fields\": {\n    \"name\": \"山田太郎\",\n    \"email\": \"yamada@example.com\",\n    \"phone\": \"090-1234-5678\",\n    \"category\": \"ご予約\",\n    \"message\": \"いちご狩りの予約をしたいです...\"\n  },\n  \"status\": \"unread\",\n  \"site_url\": \"https://example-farm.com\"\n}\n```\n\n## トップページ埋め込み（settings.embed_in_index が true の場合）\n- index.html のフッター上部にコンパクトなフォームセクションを追加\n- 全フィールドを表示（contact.html と同じ Worker URL に送信）\n\n## レスポンシブ\n- モバイル: 1列、フルワイド入力\n- デスクトップ: 最大幅600px、中央寄せ\n\n## ナビゲーション\n- メインナビに「お問い合わせ」リンクを追加"
+}

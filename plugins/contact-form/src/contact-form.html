@@ -1,0 +1,185 @@
+<!-- お問い合わせフォーム 参照テンプレート -->
+<section class="cf-section" id="contactForm">
+  <div class="cf-container">
+    <h2 class="cf-heading">お問い合わせ</h2>
+    <p class="cf-desc">ご質問・ご予約は以下のフォームからお気軽にどうぞ。</p>
+
+    <form class="cf-form" id="cfForm" novalidate>
+      <!-- テキスト -->
+      <div class="cf-field">
+        <label class="cf-label" for="cf-name">お名前 <span class="cf-req">*</span></label>
+        <input type="text" id="cf-name" name="name" placeholder="山田太郎"
+               required class="cf-input">
+        <span class="cf-error" id="cf-name-error"></span>
+      </div>
+
+      <!-- メールアドレス -->
+      <div class="cf-field">
+        <label class="cf-label" for="cf-email">メールアドレス <span class="cf-req">*</span></label>
+        <input type="email" id="cf-email" name="email" placeholder="example@mail.com"
+               required class="cf-input">
+        <span class="cf-error" id="cf-email-error"></span>
+      </div>
+
+      <!-- 電話番号 -->
+      <div class="cf-field">
+        <label class="cf-label" for="cf-phone">電話番号</label>
+        <input type="tel" id="cf-phone" name="phone" placeholder="090-1234-5678"
+               class="cf-input">
+      </div>
+
+      <!-- 選択肢 -->
+      <div class="cf-field">
+        <label class="cf-label" for="cf-category">お問い合わせ種別 <span class="cf-req">*</span></label>
+        <select id="cf-category" name="category" required class="cf-input cf-select">
+          <option value="" disabled selected>選択してください</option>
+          <option value="ご予約">ご予約</option>
+          <option value="商品について">商品について</option>
+          <option value="見学・体験">見学・体験</option>
+          <option value="その他">その他</option>
+        </select>
+        <span class="cf-error" id="cf-category-error"></span>
+      </div>
+
+      <!-- テキストエリア -->
+      <div class="cf-field">
+        <label class="cf-label" for="cf-message">メッセージ <span class="cf-req">*</span></label>
+        <textarea id="cf-message" name="message" rows="5"
+                  placeholder="お問い合わせ内容をご記入ください"
+                  required class="cf-input cf-textarea"></textarea>
+        <span class="cf-error" id="cf-message-error"></span>
+      </div>
+
+      <!-- ハニーポット（スパム対策 — 人間には見えない） -->
+      <div class="cf-hp" aria-hidden="true">
+        <input type="text" name="website" tabindex="-1" autocomplete="off">
+      </div>
+
+      <button type="submit" class="cf-submit" id="cfSubmit">送信する</button>
+    </form>
+
+    <!-- 送信結果 -->
+    <div class="cf-result" id="cfResult" hidden>
+      <div class="cf-result-icon">✓</div>
+      <p class="cf-result-msg" id="cfResultMsg">
+        お問い合わせありがとうございます。2〜3日以内にご連絡いたします。
+      </p>
+    </div>
+
+    <!-- エラー表示 -->
+    <div class="cf-global-error" id="cfGlobalError" hidden>
+      <p>送信に失敗しました。しばらく経ってからもう一度お試しください。</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.cf-section { padding: 60px 20px; }
+.cf-container { max-width: 600px; margin: 0 auto; }
+.cf-heading { font-size: 1.6rem; font-weight: 700; margin-bottom: 8px; text-align: center; }
+.cf-desc { text-align: center; color: var(--text-secondary, #666); margin-bottom: 32px; font-size: 0.95rem; }
+
+.cf-form { display: flex; flex-direction: column; gap: 20px; }
+
+.cf-field { display: flex; flex-direction: column; gap: 4px; }
+.cf-label { font-size: 0.9rem; font-weight: 600; }
+.cf-req { color: #e53935; }
+
+.cf-input { padding: 12px 16px; border: 1px solid var(--border, #ddd); border-radius: 8px;
+  font-size: 1rem; background: var(--surface, #fff); color: var(--text, #333);
+  transition: border-color 0.2s; }
+.cf-input:focus { outline: none; border-color: var(--accent, #4a90d9);
+  box-shadow: 0 0 0 3px rgba(74, 144, 217, 0.15); }
+.cf-input.cf-invalid { border-color: #e53935; }
+
+.cf-select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23666' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; padding-right: 36px; }
+
+.cf-textarea { resize: vertical; min-height: 120px; font-family: inherit; }
+
+.cf-error { font-size: 0.8rem; color: #e53935; min-height: 1.2em; }
+
+/* ハニーポット — 人間には見えない */
+.cf-hp { position: absolute; left: -9999px; opacity: 0; height: 0; overflow: hidden; }
+
+.cf-submit { padding: 14px 32px; background: var(--accent, #4a90d9); color: #fff;
+  border: none; border-radius: 8px; font-size: 1rem; font-weight: 600;
+  cursor: pointer; transition: opacity 0.2s; margin-top: 8px; }
+.cf-submit:hover { opacity: 0.85; }
+.cf-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.cf-result { text-align: center; padding: 40px 20px; }
+.cf-result-icon { font-size: 3rem; color: var(--accent, #4a90d9); margin-bottom: 16px; }
+.cf-result-msg { font-size: 1.1rem; line-height: 1.6; }
+
+.cf-global-error { background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px;
+  padding: 16px; color: #991b1b; text-align: center; margin-top: 16px; }
+</style>
+
+<script>
+(function() {
+  const form = document.getElementById("cfForm");
+  const submitBtn = document.getElementById("cfSubmit");
+  const resultDiv = document.getElementById("cfResult");
+  const resultMsg = document.getElementById("cfResultMsg");
+  const globalError = document.getElementById("cfGlobalError");
+
+  // Worker URL は Claude がビルド時に埋め込む
+  const WORKER_URL = "%%WORKER_URL%%";
+
+  form.addEventListener("submit", async function(e) {
+    e.preventDefault();
+    globalError.hidden = true;
+
+    // バリデーション
+    let valid = true;
+    form.querySelectorAll("[required]").forEach(input => {
+      const errEl = document.getElementById(input.name ? `cf-${input.name}-error` : null);
+      if (!input.value.trim()) {
+        input.classList.add("cf-invalid");
+        if (errEl) errEl.textContent = "入力してください";
+        valid = false;
+      } else {
+        input.classList.remove("cf-invalid");
+        if (errEl) errEl.textContent = "";
+      }
+    });
+
+    // メールバリデーション
+    const emailInput = form.querySelector('[type="email"]');
+    if (emailInput && emailInput.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.value)) {
+      emailInput.classList.add("cf-invalid");
+      const errEl = document.getElementById(`cf-${emailInput.name}-error`);
+      if (errEl) errEl.textContent = "正しいメールアドレスを入力してください";
+      valid = false;
+    }
+
+    if (!valid) return;
+
+    // 送信
+    submitBtn.disabled = true;
+    submitBtn.textContent = "送信中...";
+
+    const data = {};
+    new FormData(form).forEach((v, k) => { data[k] = v; });
+
+    try {
+      const res = await fetch(WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (res.ok) {
+        form.hidden = true;
+        resultDiv.hidden = false;
+      } else {
+        throw new Error(res.statusText);
+      }
+    } catch (err) {
+      globalError.hidden = false;
+      submitBtn.disabled = false;
+      submitBtn.textContent = "送信する";
+    }
+  });
+})();
+</script>
