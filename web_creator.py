@@ -317,6 +317,70 @@ def generate_sitemap(output_dir: Path, site_url: str, pages: list, blog_posts: l
     robots = f"User-agent: *\nAllow: /\nSitemap: {site_url}/sitemap.xml\n"
     (output_dir / "robots.txt").write_text(robots, "utf-8")
 
+# ── QRコード生成 ──
+def generate_qr_codes(output_dir: Path, site_url: str, site_name: str = ""):
+    """商品・値札・チラシ用のQRコードを生成。
+    output_dir/qr/ にサイズ別のPNG + 印刷用SVGを保存。
+    Returns: 生成されたファイルのリスト [(path, label), ...]"""
+    if not site_url:
+        return []
+    site_url = site_url.rstrip("/")
+    qr_dir = output_dir / "qr"
+    qr_dir.mkdir(parents=True, exist_ok=True)
+    results = []
+
+    try:
+        import qrcode
+        import qrcode.image.svg
+    except ImportError:
+        return []
+
+    # QRコード基本設定
+    # error_correction: H（高耐性30%）= 汚れやすい商品ラベルに最適
+    sizes = [
+        ("product",  "商品ラベル用（小）",   6, 2),   # box_size=6, border=2 → 約2cm
+        ("price",    "値札用（中）",         10, 3),   # box_size=10, border=3 → 約3.5cm
+        ("flyer",    "チラシ用（大）",       16, 4),   # box_size=16, border=4 → 約5.5cm
+        ("poster",   "ポスター用（特大）",   24, 4),   # box_size=24, border=4 → 約8cm
+    ]
+
+    for name, label, box_size, border in sizes:
+        qr = qrcode.QRCode(
+            version=None,  # 自動判定
+            error_correction=qrcode.constants.ERROR_CORRECT_H,
+            box_size=box_size,
+            border=border,
+        )
+        qr.add_data(site_url)
+        qr.make(fit=True)
+
+        # PNG 生成
+        try:
+            from PIL import Image
+            img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
+            png_path = qr_dir / f"qr-{name}.png"
+            img.save(png_path, "PNG")
+            results.append((png_path, label))
+        except ImportError:
+            pass
+
+    # SVG 生成（印刷用 — 解像度無制限）
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=qrcode.constants.ERROR_CORRECT_H,
+        box_size=10,
+        border=4,
+    )
+    qr.add_data(site_url)
+    qr.make(fit=True)
+    svg_img = qr.make_image(image_factory=qrcode.image.svg.SvgPathImage)
+    svg_path = qr_dir / "qr-print.svg"
+    svg_img.save(str(svg_path))
+    results.append((svg_path, "印刷用SVG（任意サイズに拡大可）"))
+
+    return results
+
+
 # ── Cloudflare R2 画像アップロード ──
 def upload_images_to_r2(output_dir: Path, account_id: str, token: str, bucket: str, log_fn=None):
     """output_dir/images/ 内の画像を R2 バケットにアップロード。
@@ -1806,6 +1870,130 @@ def main(page: ft.Page):
             dk_status,
         ], spacing=6), padding=ft.Padding.only(top=8))
 
+        # ── QRコード生成セクション ──
+        qr_preview = ft.Column(spacing=8)
+        qr_status = ft.Text("", size=11, color=theme["text2"])
+
+        def _generate_qr(e):
+            site_url = data.get("site", {}).get("url", "").strip()
+            if not site_url:
+                qr_status.value = "サイトURLが未設定です（データタブで設定してください）"
+                qr_status.color = "#e57373"
+                page.update()
+                return
+            qr_status.value = "生成中..."
+            qr_status.color = theme["text2"]
+            page.update()
+
+            site_name = data.get("site", {}).get("name", "")
+            results = generate_qr_codes(output_dir, site_url, site_name)
+
+            qr_preview.controls.clear()
+            if not results:
+                qr_status.value = "qrcode ライブラリが必要です: pip install qrcode"
+                qr_status.color = "#e57373"
+                page.update()
+                return
+
+            # プレビューカードを作成
+            for fpath, label in results:
+                is_svg = fpath.suffix == ".svg"
+                card_content = [
+                    ft.Text(label, size=12, weight=ft.FontWeight.W_600, color=theme["text"]),
+                ]
+                if not is_svg:
+                    card_content.append(
+                        ft.Image(src=str(fpath), width=120, height=120,
+                                 fit=ft.ImageFit.CONTAIN, border_radius=4))
+                else:
+                    card_content.append(
+                        ft.Container(
+                            content=ft.Text("SVG", size=20, weight=ft.FontWeight.W_700,
+                                            color=theme["text2"]),
+                            width=120, height=120, bgcolor=theme["dark"],
+                            border_radius=4, alignment=ft.Alignment.CENTER,
+                            border=ft.Border.all(1, theme["border"])))
+                card_content.append(
+                    ft.Text(fpath.name, size=10, color=theme["text2"]))
+
+                qr_preview.controls.append(ft.Container(
+                    content=ft.Column(card_content, spacing=4,
+                                      horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                    bgcolor=theme["dark"], border_radius=8, padding=ft.Padding.all(12),
+                    border=ft.Border.all(1, theme["border"]), width=160))
+
+            qr_dir = output_dir / "qr"
+            qr_status.value = f"{len(results)}個のQRコードを生成しました → {qr_dir}"
+            qr_status.color = theme["accent"]
+            add_log(f"QRコード生成: {site_url} → {len(results)}ファイル", theme["green"])
+            page.update()
+
+        def _open_qr_folder(e):
+            qr_dir = output_dir / "qr"
+            if qr_dir.exists():
+                import subprocess, sys
+                if sys.platform == "darwin":
+                    subprocess.Popen(["open", str(qr_dir)])
+                elif sys.platform == "win32":
+                    subprocess.Popen(["explorer", str(qr_dir)])
+                else:
+                    subprocess.Popen(["xdg-open", str(qr_dir)])
+            else:
+                qr_status.value = "先にQRコードを生成してください"
+                qr_status.color = "#e57373"
+                page.update()
+
+        # 既存のQRコードがあればプレビュー表示
+        _qr_dir = output_dir / "qr"
+        if _qr_dir.exists():
+            _existing = sorted(_qr_dir.glob("qr-*"))
+            if _existing:
+                _labels = {"product": "商品ラベル用（小）", "price": "値札用（中）",
+                           "flyer": "チラシ用（大）", "poster": "ポスター用（特大）",
+                           "print": "印刷用SVG（任意サイズに拡大可）"}
+                for fp in _existing:
+                    key = fp.stem.replace("qr-", "")
+                    label = _labels.get(key, fp.name)
+                    is_svg = fp.suffix == ".svg"
+                    card_items = [ft.Text(label, size=12, weight=ft.FontWeight.W_600, color=theme["text"])]
+                    if not is_svg:
+                        card_items.append(
+                            ft.Image(src=str(fp), width=120, height=120,
+                                     fit=ft.ImageFit.CONTAIN, border_radius=4))
+                    else:
+                        card_items.append(
+                            ft.Container(
+                                content=ft.Text("SVG", size=20, weight=ft.FontWeight.W_700,
+                                                color=theme["text2"]),
+                                width=120, height=120, bgcolor=theme["dark"],
+                                border_radius=4, alignment=ft.Alignment.CENTER,
+                                border=ft.Border.all(1, theme["border"])))
+                    card_items.append(ft.Text(fp.name, size=10, color=theme["text2"]))
+                    qr_preview.controls.append(ft.Container(
+                        content=ft.Column(card_items, spacing=4,
+                                          horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                        bgcolor=theme["dark"], border_radius=8, padding=ft.Padding.all(12),
+                        border=ft.Border.all(1, theme["border"]), width=160))
+                qr_status.value = f"生成済み（{len(_existing)}ファイル）"
+                qr_status.color = theme["accent"]
+
+        qr_section = ft.Container(content=ft.Column([
+            ft.Divider(color=theme["border"]),
+            ft.Row([ft.Icon(ft.Icons.QR_CODE, color=theme["accent"], size=20),
+                    ft.Text("QRコード生成", size=13, weight=ft.FontWeight.W_600, color=theme["text"])], spacing=6),
+            ft.Text("サイトURLのQRコードを生成します。\n"
+                     "商品ラベル・値札・チラシ・ポスターなど用途別のサイズで出力します。",
+                     size=12, color=theme["text2"]),
+            ft.Row([
+                ft.Button(content=ft.Text("QRコード生成"), bgcolor=theme["accent"],
+                          color="white", height=36, on_click=_generate_qr),
+                ft.Button(content=ft.Text("フォルダを開く"), bgcolor=theme["surface"],
+                          color=theme["text"], height=36, on_click=_open_qr_folder),
+            ], spacing=8),
+            qr_status,
+            ft.Row(controls=[qr_preview], scroll=ft.ScrollMode.AUTO),
+        ], spacing=6), padding=ft.Padding.only(top=8))
+
         tab_deploy=ft.Container(content=ft.Column([
             ft.Container(content=ft.Column([
                 ft.Row([ft.Icon(icon=ft.Icons.CLOUD_UPLOAD,color=theme["accent"],size=28),
@@ -1819,6 +2007,7 @@ def main(page: ft.Page):
                     ft.Button(content=ft.Text("HTMLを開く"),bgcolor=theme["surface"],color=theme["text"],height=44,
                         on_click=lambda e:webbrowser.open(f"http://localhost:8080") if site_file.exists() else None)],spacing=12),
                 ft.Container(height=8),d_result,
+                qr_section,
                 dk_section,
             ],spacing=10),bgcolor=theme["surface"],border_radius=12,padding=ft.Padding.all(24),
                 border=ft.Border.all(1,theme["border"]),width=600),
