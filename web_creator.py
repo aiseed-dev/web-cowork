@@ -910,8 +910,41 @@ def main(page: ft.Page):
                 return w.value
             return ""
 
+        # ── プラグインの data_sections をマージ ──
+        all_sections = list(tpl.get("data_sections", []))
+        plugins_dir = proj_dir / "plugins"
+        _loaded_plugins = []
+        if plugins_dir.exists():
+            for pd in sorted(plugins_dir.iterdir()):
+                pj = pd / "plugin.json"
+                if pj.exists():
+                    try:
+                        pdata = json.loads(pj.read_text("utf-8"))
+                        _loaded_plugins.append(pdata)
+                        for ps in pdata.get("data_sections", []):
+                            # 重複チェック
+                            if not any(s["id"] == ps["id"] for s in all_sections):
+                                all_sections.append(ps)
+                    except Exception:
+                        pass
+        # グローバル plugins/ もチェック
+        global_plugins_dir = BASE_DIR / "plugins"
+        if global_plugins_dir.exists() and global_plugins_dir != plugins_dir:
+            for pd in sorted(global_plugins_dir.iterdir()):
+                pj = pd / "plugin.json"
+                if pj.exists():
+                    try:
+                        pdata = json.loads(pj.read_text("utf-8"))
+                        if not any(lp.get("plugin_id") == pdata.get("plugin_id") for lp in _loaded_plugins):
+                            _loaded_plugins.append(pdata)
+                            for ps in pdata.get("data_sections", []):
+                                if not any(s["id"] == ps["id"] for s in all_sections):
+                                    all_sections.append(ps)
+                    except Exception:
+                        pass
+
         sections_ui = []
-        for sec in tpl.get("data_sections", []):
+        for sec in all_sections:
             sid = sec["id"]
             if sec["type"] == "fields":
                 refs = {}
@@ -1235,8 +1268,14 @@ def main(page: ft.Page):
                 try:
                     from claude_agent_sdk import ClaudeSDKClient,ClaudeAgentOptions,AssistantMessage,ResultMessage,TextBlock,ToolUseBlock
                     srv=create_tools(proj_dir)
+                    # プラグイン指示を system_prompt_context に追加
+                    _ctx = tpl.get("system_prompt_context","")
+                    for _plg in _loaded_plugins:
+                        instr = _plg.get("instructions","")
+                        if instr:
+                            _ctx += f"\n\n## プラグイン: {_plg.get('plugin_name','')}\n{instr}"
                     sys_prompt=build_system_prompt(str(output_dir.resolve()),data.get("pages",[]),
-                        tpl.get("system_prompt_context",""), data.get("wp_theme_ref"),
+                        _ctx, data.get("wp_theme_ref"),
                         data.get("blog",[]), data.get("site",{}).get("url",""),
                         data.get("seo",{}))
                     opts=ClaudeAgentOptions(system_prompt=sys_prompt,
