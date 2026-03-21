@@ -1,0 +1,48 @@
+{
+  "plugin_name": "ブログ",
+  "plugin_id": "blog",
+  "icon": "📝",
+  "description": "本格的なブログ機能。カテゴリ・タグフィルタ、記事個別ページ、WordPress XML インポート対応",
+  "repository": "https://github.com/aiseed-lab/aiseed-plugin-blog",
+  "requires": {
+    "api_keys": [],
+    "infrastructure": []
+  },
+  "data_sections": [
+    {
+      "id": "blog",
+      "title": "ブログ記事",
+      "type": "list",
+      "item_label_key": "title",
+      "item_subtitle_template": "{category} / {status}",
+      "fields": [
+        {"key": "title", "label": "タイトル"},
+        {"key": "slug", "label": "スラッグ", "hint": "例: my-first-post（URLに使用）"},
+        {"key": "date", "label": "公開日", "type": "date"},
+        {"key": "category", "label": "カテゴリ"},
+        {"key": "tags", "label": "タグ", "hint": "カンマ区切り"},
+        {"key": "thumbnail", "label": "サムネイル画像", "type": "image", "hint": "digiKam から記事のアイキャッチ画像を選択"},
+        {"key": "excerpt", "label": "抜粋", "multiline": true},
+        {"key": "content", "label": "本文", "type": "markdown"},
+        {"key": "status", "label": "ステータス", "choices": ["publish", "draft"]}
+      ]
+    }
+  ],
+  "settings": [
+    {"key": "posts_per_page", "label": "一覧の表示件数", "type": "text", "default": "10"},
+    {"key": "show_date", "label": "日付を表示", "type": "checkbox", "default": true},
+    {"key": "show_category", "label": "カテゴリを表示", "type": "checkbox", "default": true},
+    {"key": "show_tags", "label": "タグを表示", "type": "checkbox", "default": true},
+    {"key": "page_filename", "label": "ブログ一覧ページのファイル名", "type": "text", "default": "blog.html"}
+  ],
+  "imports": [
+    {
+      "id": "wordpress-xml",
+      "label": "WordPress XML インポート",
+      "icon": "📥",
+      "description": "WordPress の WXR エクスポートファイル（.xml）からブログ記事をインポート",
+      "file_extensions": ["xml"]
+    }
+  ],
+  "instructions": "src/ のコードを参考に、サイトにブログ機能を組み込んでください。\n\n## 生成するファイル\n1. blog.html — 記事一覧ページ（タイトル・日付・抜粋・カテゴリ付き、新しい順）\n2. blog/{slug}.html — 各記事の個別ページ\n\n## 一覧ページ（blog.html）\n- src/blog-list.html を参考にレイアウト\n- 記事カード: サムネイル画像 + タイトル + 日付 + 抜粋 + カテゴリバッジ\n- カテゴリフィルタ: タグボタンでフィルタリング（vanilla JS）\n- ページネーション: settings.posts_per_page に従う（静的HTML）\n- 公開（publish）ステータスの記事のみ表示\n\n## 個別記事ページ（blog/{slug}.html）\n- src/blog-post.html を参考にレイアウト\n- 共通ヘッダー・フッター付き\n- サムネイル画像をアイキャッチとして大きく表示\n- 本文のHTML/マークダウンはそのまま使用\n- 前後記事へのナビゲーションリンク\n- カテゴリ・タグのリンク\n- SNSシェアボタン（Twitter/X, Facebook）\n\n## 記事本文の処理\n- content フィールドの内容をそのまま HTML として埋め込む\n- WordPressからインポートされた HTML も対応\n- マークダウン記法が混在する可能性あり\n\n## ナビゲーション\n- メインナビに「ブログ」リンクを追加\n- blog/ ディレクトリ内に個別記事 HTML を配置\n\n## レスポンシブ\n- モバイル: 1列カード\n- タブレット: 2列\n- デスクトップ: 2〜3列グリッドまたはリスト"
+}
