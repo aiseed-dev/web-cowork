@@ -1085,6 +1085,10 @@ def main(page: ft.Page):
             label_style=ft.TextStyle(color=theme["text2"],size=12),border_radius=8,
             content_padding=ft.Padding.symmetric(horizontal=12,vertical=10))
         ssh_path=_field("リモートパス",proj_config.get("ssh_remote_path",""),"例: /var/www/html")
+        ssh_backup=ft.Checkbox(label="画像をサーバーにバックアップする",
+            value=proj_config.get("ssh_backup",True),check_color="white",active_color=theme["accent"],
+            label_style=ft.TextStyle(color=theme["text"],size=13))
+        ssh_backup_path=_field("バックアップ先パス",proj_config.get("ssh_backup_path",""),"空欄 = リモートパス/backup/images を自動使用")
 
         # -- FTP fields --
         ftp_host=_field("ホスト",proj_config.get("ftp_host",""),"例: ftp.example.com")
@@ -1100,6 +1104,10 @@ def main(page: ft.Page):
         ftp_tls=ft.Checkbox(label="FTPS (TLS) を使用",value=proj_config.get("ftp_tls",True),
             check_color="white",active_color=theme["accent"],
             label_style=ft.TextStyle(color=theme["text"],size=13))
+        ftp_backup=ft.Checkbox(label="画像をサーバーにバックアップする",
+            value=proj_config.get("ftp_backup",True),check_color="white",active_color=theme["accent"],
+            label_style=ft.TextStyle(color=theme["text"],size=13))
+        ftp_backup_path=_field("バックアップ先パス",proj_config.get("ftp_backup_path",""),"空欄 = リモートパス/backup/images を自動使用")
 
         def _deploy_cf():
             n=cf_proj.value.strip();acct=cf_acct.value.strip();token=cf_token.value.strip()
@@ -1152,13 +1160,15 @@ def main(page: ft.Page):
             host=ssh_host.value.strip();port=ssh_port.value.strip() or "22"
             user=ssh_user.value.strip();remote=ssh_path.value.strip()
             key_path=ssh_key.value.strip();password=ssh_pass.value
+            do_backup=ssh_backup.value;bk_path=ssh_backup_path.value.strip() or f"{remote.rstrip('/')}/backup/images"
             if not all([host,user,remote]):
                 d_result.value="⚠ ホスト・ユーザー名・リモートパスを入力してください";d_result.color="#eab308";page.update();return
             if not site_file.exists():
                 d_result.value="⚠ サイト未生成";d_result.color="#eab308";page.update();return
             pc=load_json(proj_dir/"config.json",{})
             pc.update({"ssh_host":host,"ssh_port":port,"ssh_user":user,
-                        "ssh_key":key_path,"ssh_password":password,"ssh_remote_path":remote})
+                        "ssh_key":key_path,"ssh_password":password,"ssh_remote_path":remote,
+                        "ssh_backup":do_backup,"ssh_backup_path":bk_path})
             save_json(proj_dir/"config.json",pc)
             d_result.value="⏳ SSH デプロイ中...";d_result.color=theme["text2"];page.update()
             def _r():
@@ -1166,16 +1176,29 @@ def main(page: ft.Page):
                     import subprocess
                     src=str(output_dir)+"/"
                     key_arg=["-e",f"ssh -p {port} -i {key_path} -o StrictHostKeyChecking=no"] if key_path else ["-e",f"ssh -p {port} -o StrictHostKeyChecking=no"]
-                    if not key_path and password:
-                        cmd=["sshpass","-p",password,"rsync","-avz","--delete"]+key_arg+[src,f"{user}@{host}:{remote}/"]
-                    else:
-                        cmd=["rsync","-avz","--delete"]+key_arg+[src,f"{user}@{host}:{remote}/"]
+                    base_cmd=["sshpass","-p",password] if (not key_path and password) else []
+                    # サイトデプロイ
+                    cmd=base_cmd+["rsync","-avz","--delete"]+key_arg+[src,f"{user}@{host}:{remote}/"]
                     result=subprocess.run(cmd,capture_output=True,text=True,timeout=120)
-                    if result.returncode==0:
-                        count=len([fp for fp in output_dir.rglob("*") if fp.is_file()])
-                        d_result.value=f"✅ SSH デプロイ成功！({count}ファイル)\n{user}@{host}:{remote}";d_result.color=theme["green"]
-                    else:
-                        d_result.value=f"❌ rsync失敗:\n{result.stderr.strip()}";d_result.color="#ef4444"
+                    if result.returncode!=0:
+                        d_result.value=f"❌ rsync失敗:\n{result.stderr.strip()}";d_result.color="#ef4444";page.update();return
+                    count=len([fp for fp in output_dir.rglob("*") if fp.is_file()])
+                    bk_msg=""
+                    # 画像バックアップ（--delete なし = 蓄積型）
+                    if do_backup and (output_dir/"images").exists():
+                        d_result.value="⏳ 画像をサーバーにバックアップ中...";page.update()
+                        img_src=str(output_dir/"images")+"/"
+                        # リモートにディレクトリ作成
+                        mkdir_cmd=base_cmd+["ssh"]
+                        if key_path: mkdir_cmd+=["-i",key_path]
+                        mkdir_cmd+=["-p",port,"-o","StrictHostKeyChecking=no",f"{user}@{host}",f"mkdir -p {bk_path}"]
+                        subprocess.run(mkdir_cmd,capture_output=True,text=True,timeout=30)
+                        bk_cmd=base_cmd+["rsync","-avz"]+key_arg+[img_src,f"{user}@{host}:{bk_path}/"]
+                        bk_result=subprocess.run(bk_cmd,capture_output=True,text=True,timeout=120)
+                        if bk_result.returncode==0:
+                            img_count=len([fp for fp in (output_dir/"images").rglob("*") if fp.is_file()])
+                            bk_msg=f"\nバックアップ: {img_count}枚 → {bk_path}"
+                    d_result.value=f"✅ SSH デプロイ成功！({count}ファイル)\n{user}@{host}:{remote}{bk_msg}";d_result.color=theme["green"]
                 except FileNotFoundError:
                     d_result.value="❌ rsync が見つかりません（sudo apt install rsync）";d_result.color="#ef4444"
                 except Exception as ex: d_result.value=f"❌ {ex}";d_result.color="#ef4444"
@@ -1186,13 +1209,15 @@ def main(page: ft.Page):
             host=ftp_host.value.strip();port=int(ftp_port.value.strip() or "21")
             user=ftp_user.value.strip();password=ftp_pass.value;remote=ftp_path.value.strip()
             use_tls=ftp_tls.value
+            do_backup=ftp_backup.value;bk_path=ftp_backup_path.value.strip() or f"{remote.rstrip('/')}/backup/images"
             if not all([host,user,remote]):
                 d_result.value="⚠ ホスト・ユーザー名・リモートパスを入力してください";d_result.color="#eab308";page.update();return
             if not site_file.exists():
                 d_result.value="⚠ サイト未生成";d_result.color="#eab308";page.update();return
             pc=load_json(proj_dir/"config.json",{})
             pc.update({"ftp_host":host,"ftp_port":str(port),"ftp_user":user,
-                        "ftp_password":password,"ftp_remote_path":remote,"ftp_tls":use_tls})
+                        "ftp_password":password,"ftp_remote_path":remote,"ftp_tls":use_tls,
+                        "ftp_backup":do_backup,"ftp_backup_path":bk_path})
             save_json(proj_dir/"config.json",pc)
             d_result.value="⏳ FTP デプロイ中...";d_result.color=theme["text2"];page.update()
             def _r():
@@ -1210,6 +1235,13 @@ def main(page: ft.Page):
                             try: ftp.mkd(p)
                             except ftplib.error_perm: pass
                             ftp.cwd(p)
+                    def _ftp_mkdirs(path):
+                        parts=path.strip("/").split("/")
+                        cur=""
+                        for p in parts:
+                            cur+=f"/{p}"
+                            try: ftp.mkd(cur)
+                            except ftplib.error_perm: pass
                     def _upload(local_dir,remote_base):
                         nonlocal count
                         for item in local_dir.iterdir():
@@ -1224,8 +1256,24 @@ def main(page: ft.Page):
                                     ftp.storbinary(f"STOR {rpath}",f)
                                 count+=1
                     _upload(output_dir,remote.rstrip("/"))
+                    bk_msg=""
+                    # 画像バックアップ（蓄積型 - 削除しない）
+                    if do_backup and (output_dir/"images").exists():
+                        d_result.value="⏳ 画像をサーバーにバックアップ中...";page.update()
+                        _ftp_mkdirs(bk_path)
+                        img_count=0
+                        for fp in (output_dir/"images").rglob("*"):
+                            if not fp.is_file(): continue
+                            rel=fp.relative_to(output_dir/"images").as_posix()
+                            rpath=f"{bk_path}/{rel}"
+                            parent="/".join(rpath.split("/")[:-1])
+                            if parent: _ftp_mkdirs(parent)
+                            with open(fp,"rb") as f:
+                                ftp.storbinary(f"STOR {rpath}",f)
+                            img_count+=1
+                        if img_count>0: bk_msg=f"\nバックアップ: {img_count}枚 → {bk_path}"
                     ftp.quit()
-                    d_result.value=f"✅ FTP デプロイ成功！({count}ファイル)\n{host}:{remote}";d_result.color=theme["green"]
+                    d_result.value=f"✅ FTP デプロイ成功！({count}ファイル)\n{host}:{remote}{bk_msg}";d_result.color=theme["green"]
                 except Exception as ex: d_result.value=f"❌ {ex}";d_result.color="#ef4444"
                 page.update()
             threading.Thread(target=_r,daemon=True).start()
@@ -1296,10 +1344,18 @@ def main(page: ft.Page):
 
         ssh_panel=ft.Column([ssh_host,ft.Row([ssh_port,ssh_user],spacing=8),ssh_key,ssh_pass,ssh_path,
             ft.Text("rsync を使用してファイルを転送します。秘密鍵またはパスワード認証（sshpass必要）に対応。",
-                size=11,color=theme["text2"])],spacing=10)
+                size=11,color=theme["text2"]),
+            ft.Divider(color=theme["border"]),
+            ft.Text("画像バックアップ",size=13,weight=ft.FontWeight.W_600,color=theme["text"]),
+            ft.Text("デプロイ時に画像をサーバーの別ディレクトリに保存します（蓄積型・削除しない）。",size=12,color=theme["text2"]),
+            ssh_backup,ssh_backup_path],spacing=10)
         ftp_panel=ft.Column([ftp_host,ft.Row([ftp_port,ftp_user],spacing=8),ftp_pass,ftp_path,ftp_tls,
             ft.Text("Python標準ライブラリ ftplib を使用。追加インストール不要。",
-                size=11,color=theme["text2"])],spacing=10)
+                size=11,color=theme["text2"]),
+            ft.Divider(color=theme["border"]),
+            ft.Text("画像バックアップ",size=13,weight=ft.FontWeight.W_600,color=theme["text"]),
+            ft.Text("デプロイ時に画像をサーバーの別ディレクトリに保存します（蓄積型・削除しない）。",size=12,color=theme["text2"]),
+            ftp_backup,ftp_backup_path],spacing=10)
 
         method_panels={"Cloudflare Pages（推奨・無料）":cf_view,"SSH (rsync)":ssh_panel,"FTP / FTPS":ftp_panel}
         saved_method=proj_config.get("deploy_method","Cloudflare Pages（推奨・無料）")
