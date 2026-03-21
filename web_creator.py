@@ -1018,9 +1018,48 @@ def main(page: ft.Page):
                     dlg = _make_item_dlg(sid, sec, list_containers[sid], edit_idx=idx)
                     page.overlay.append(dlg); dlg.open = True; page.update()
 
-                sections_ui.append(_sec(sec["title"], [lc,
-                    ft.Button(content=ft.Text(f"＋ {sec['title']}を追加"),
-                        bgcolor=theme["surface"], color=theme["text"], on_click=_open_add_dlg)]))
+                # digiKam 一括インポートボタン（画像フィールドを持つリストのみ）
+                has_photo_field = any(f.get("type") == "image" and not f.get("multiple") for f in sec["fields"])
+                list_btns = [ft.Button(content=ft.Text(f"＋ {sec['title']}を追加"),
+                    bgcolor=theme["surface"], color=theme["text"], on_click=_open_add_dlg)]
+
+                if has_photo_field:
+                    def _dk_bulk_import(e, sid=sid, sec=sec, lc=lc):
+                        """digiKam から複数写真を選択し、各画像をリストアイテムとして一括追加"""
+                        def _on_bulk_select(paths, dk_images):
+                            # digiKam メタデータからギャラリーアイテムを自動生成
+                            db_path_str = load_json(CONFIG_FILE, {}).get("digikam_db_path", "") or os.environ.get("DIGIKAM_DB_HINT", "")
+                            db_path = dkb.find_digikam_db(db_path_str)
+                            if db_path:
+                                gallery_items = dkb.export_for_gallery(db_path, [im["id"] for im in dk_images])
+                            else:
+                                gallery_items = [{"caption": im.get("caption", im["name"]), "tags": ", ".join(im.get("tags", []))} for im in dk_images]
+                            # パスを対応付けてデータに追加
+                            photo_key = next((f["key"] for f in sec["fields"] if f.get("type") == "image" and not f.get("multiple")), "photo")
+                            for i, path in enumerate(paths):
+                                if i < len(gallery_items):
+                                    item = gallery_items[i]
+                                    item[photo_key] = path
+                                    # _source_path と _image_id は内部用なので削除
+                                    item.pop("_source_path", None)
+                                    item.pop("_image_id", None)
+                                else:
+                                    item = {photo_key: path}
+                                # sec のフィールドにないキーは除去
+                                valid_keys = {f["key"] for f in sec["fields"]}
+                                item = {k: v for k, v in item.items() if k in valid_keys}
+                                data.setdefault(sid, []).append(item)
+                            save_json(proj_dir / "site_data.json", data)
+                            _rebuild_list(sid, list_containers[sid], sec)
+                            add_log(f"📸 digiKam から {len(paths)}枚を一括インポート", theme["green"])
+                            page.update()
+                        open_digikam_browser(page, theme, output_dir, True, _on_bulk_select)
+
+                    list_btns.append(ft.Button(
+                        content=ft.Row([ft.Icon(ft.Icons.PHOTO_LIBRARY, size=16), ft.Text("digiKam 一括インポート")], spacing=4),
+                        bgcolor=theme["accent"], color="white", on_click=_dk_bulk_import))
+
+                sections_ui.append(_sec(sec["title"], [lc, ft.Row(list_btns, spacing=8)]))
 
         # ── Pages UI ──
         page_cards = ft.Column(spacing=6)
