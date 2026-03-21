@@ -1020,8 +1020,8 @@ def main(page: ft.Page):
         deploy_content=ft.Column(spacing=10)
 
         # -- Cloudflare fields --
-        cf_proj=_field("プロジェクト名",proj_config.get("cf_project_name",""),"例: my-site")
-        cf_acct=_field("Account ID",proj_config.get("cf_account_id",""),"Workers & Pages → 下部 Account Details")
+        cf_proj=_field("サイト名（英数字・ハイフン）",proj_config.get("cf_project_name",""),"例: my-farm-site（公開URLになります）")
+        cf_acct=_field("Account ID（32文字の英数字）",proj_config.get("cf_account_id",""),"上の手順でコピーした値を貼り付け")
         cf_token=ft.TextField(label="APIトークン",value=proj_config.get("cf_api_token",""),
             password=True,can_reveal_password=True,border_color=theme["border"],
             focused_border_color=theme["accent"],bgcolor=theme["surface"],
@@ -1086,6 +1086,7 @@ def main(page: ft.Page):
                     if r3.ok:
                         url=r3.json().get("result",{}).get("url",f"https://{n}.pages.dev")
                         d_result.value=f"✅ デプロイ成功！({len(files)}ファイル)\n{url}";d_result.color=theme["green"]
+                        _switch_cf_view(True)
                     else:
                         d_result.value=f"❌ {r3.json().get('errors',[{}])[0].get('message','失敗')}";d_result.color="#ef4444"
                 except Exception as ex: d_result.value=f"❌ {ex}";d_result.color="#ef4444"
@@ -1179,14 +1180,58 @@ def main(page: ft.Page):
             pc=load_json(proj_dir/"config.json",{})
             pc["deploy_method"]=method
             save_json(proj_dir/"config.json",pc)
-            if method=="Cloudflare Pages": _deploy_cf()
+            if "Cloudflare" in method: _deploy_cf()
             elif method=="SSH (rsync)": _deploy_ssh()
             elif method=="FTP / FTPS": _deploy_ftp()
 
         # -- Method panels --
-        cf_panel=ft.Column([cf_proj,cf_acct,cf_token,
-            ft.Text("Account ID: Workers & Pages → 下部 Account Details\nトークン: My Profile → API Tokens → Edit Cloudflare Workers",
-                size=11,color=theme["text2"])],spacing=10)
+        # Cloudflare: セットアップガイド付き
+        cf_has_config=all([proj_config.get("cf_account_id",""),proj_config.get("cf_api_token","")])
+        def _step(num,title,desc,link_text="",link_url=""):
+            items=[ft.Text(f"Step {num}",size=11,weight=ft.FontWeight.W_700,color=theme["accent"]),
+                ft.Text(title,size=13,weight=ft.FontWeight.W_600,color=theme["text"]),
+                ft.Text(desc,size=12,color=theme["text2"])]
+            if link_text and link_url:
+                items.append(ft.TextButton(content=ft.Row([ft.Icon(ft.Icons.OPEN_IN_NEW,size=14,color=theme["accent"]),
+                    ft.Text(link_text,size=12,color=theme["accent"])],spacing=4),
+                    url=link_url))
+            return ft.Container(content=ft.Column(items,spacing=2),
+                bgcolor=theme["dark"],border_radius=8,padding=ft.Padding.all(12),
+                border=ft.Border.all(1,theme["border"]))
+        cf_guide=ft.Column([
+            ft.Text("初回セットアップ（5分で完了・無料）",size=14,weight=ft.FontWeight.W_700,color=theme["text"]),
+            _step(1,"Cloudflare の無料アカウントを作成",
+                "メールアドレスだけで登録できます。クレジットカード不要。",
+                "Cloudflare に登録（無料）","https://dash.cloudflare.com/sign-up"),
+            _step(2,"Account ID をコピー",
+                "ログイン後、左メニュー「Workers & Pages」をクリック。\n"
+                "ページ右側の「Account ID」（32文字の英数字）をコピーして\n"
+                "下の欄に貼り付けてください。"),
+            _step(3,"API トークンを作成",
+                "右上のアイコン →「My Profile」→「API Tokens」→\n"
+                "「Create Token」→「Edit Cloudflare Workers」テンプレートを選択\n"
+                "→「Continue to summary」→「Create Token」\n"
+                "表示されたトークンをコピーして下の欄に貼り付けてください。",
+                "API Tokens ページを開く","https://dash.cloudflare.com/profile/api-tokens"),
+            ft.Divider(color=theme["border"]),
+            cf_proj,cf_acct,cf_token,
+            ft.Text("一度設定すれば、次回からは「デプロイ」ボタンを押すだけです。\n"
+                "公開URL: https://（サイト名）.pages.dev",size=11,color=theme["text2"]),
+        ],spacing=8)
+        cf_configured=ft.Column([
+            ft.Row([ft.Icon(ft.Icons.CHECK_CIRCLE,color=theme["green"],size=20),
+                ft.Text("設定済み — ボタンを押すだけで公開できます",size=13,weight=ft.FontWeight.W_600,color=theme["green"])],spacing=6),
+            cf_proj,cf_acct,cf_token,
+            ft.TextButton(content=ft.Text("セットアップガイドを表示",size=11,color=theme["text2"]),
+                on_click=lambda e:(_switch_cf_view(False),)),
+        ],spacing=8)
+        cf_view=ft.Column(spacing=0)
+        def _switch_cf_view(configured):
+            cf_view.controls.clear()
+            cf_view.controls.append(cf_configured if configured else cf_guide)
+            page.update()
+        _switch_cf_view(cf_has_config)
+
         ssh_panel=ft.Column([ssh_host,ft.Row([ssh_port,ssh_user],spacing=8),ssh_key,ssh_pass,ssh_path,
             ft.Text("rsync を使用してファイルを転送します。秘密鍵またはパスワード認証（sshpass必要）に対応。",
                 size=11,color=theme["text2"])],spacing=10)
@@ -1194,27 +1239,27 @@ def main(page: ft.Page):
             ft.Text("Python標準ライブラリ ftplib を使用。追加インストール不要。",
                 size=11,color=theme["text2"])],spacing=10)
 
-        method_panels={"Cloudflare Pages":cf_panel,"SSH (rsync)":ssh_panel,"FTP / FTPS":ftp_panel}
-        saved_method=proj_config.get("deploy_method","Cloudflare Pages")
+        method_panels={"Cloudflare Pages（推奨・無料）":cf_view,"SSH (rsync)":ssh_panel,"FTP / FTPS":ftp_panel}
+        saved_method=proj_config.get("deploy_method","Cloudflare Pages（推奨・無料）")
 
         def _switch_method(e):
             deploy_content.controls.clear()
-            deploy_content.controls.append(method_panels.get(deploy_method.value,cf_panel))
+            deploy_content.controls.append(method_panels.get(deploy_method.value,cf_view))
             page.update()
 
         deploy_method=ft.Dropdown(label="デプロイ方法",
             value=saved_method,
-            options=[ft.DropdownOption(m) for m in ["Cloudflare Pages","SSH (rsync)","FTP / FTPS"]],
+            options=[ft.DropdownOption(m) for m in ["Cloudflare Pages（推奨・無料）","SSH (rsync)","FTP / FTPS"]],
             border_color=theme["border"],focused_border_color=theme["accent"],
             bgcolor=theme["surface"],text_style=ft.TextStyle(color=theme["text"],size=13),
             label_style=ft.TextStyle(color=theme["text2"],size=12),border_radius=8,
             on_change=_switch_method)
-        deploy_content.controls.append(method_panels.get(saved_method,gh_panel))
+        deploy_content.controls.append(method_panels.get(saved_method,cf_view))
 
         tab_deploy=ft.Container(content=ft.Column([
             ft.Container(content=ft.Column([
                 ft.Row([ft.Icon(icon=ft.Icons.CLOUD_UPLOAD,color=theme["accent"],size=28),
-                    ft.Text("デプロイ",size=18,weight=ft.FontWeight.W_700,color=theme["text"])],spacing=10),
+                    ft.Text("サイトを公開する",size=18,weight=ft.FontWeight.W_700,color=theme["text"])],spacing=10),
                 ft.Divider(color=theme["border"]),
                 deploy_method,
                 ft.Container(height=4),
@@ -1225,7 +1270,7 @@ def main(page: ft.Page):
                         on_click=lambda e:webbrowser.open(f"http://localhost:8080") if site_file.exists() else None)],spacing=12),
                 ft.Container(height=8),d_result,
             ],spacing=10),bgcolor=theme["surface"],border_radius=12,padding=ft.Padding.all(24),
-                border=ft.Border.all(1,theme["border"]),width=560),
+                border=ft.Border.all(1,theme["border"]),width=600),
         ],horizontal_alignment=ft.CrossAxisAlignment.CENTER,scroll=ft.ScrollMode.AUTO),expand=True,padding=ft.Padding.all(20))
 
         # ── Blog Tab ──
