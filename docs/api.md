@@ -149,43 +149,37 @@ ClaudeAgentOptions(
 
 ## システムプロンプト構造
 
-`build_system_prompt()` が以下の構造でシステムプロンプトを構築します:
+`build_system_prompt(mode=)` が以下の構造でシステムプロンプトを構築します。
+`mode` は `"direct"`（Claude 直接生成）または `"jinja2"`（静的ジェネレータ）です。
+
+### 共通部分（両モード共通）
 
 ```
 [テンプレートのsystem_prompt_context]
 
 ## ツール
-- get_site_data: サイトの全データ取得
-- get_deploy_config / save_deploy_config: デプロイ設定
-- log_action: 操作記録
-- Write / Edit / Read / Bash: ファイル操作
+## デザイン参照: WordPress テーマ「○○」（選択時のみ）
+## SEO 設定
+## プラグイン instructions（有効時のみ）
+## 複数ページ共通ルール
+```
 
+### mode="direct" 追加部分
+
+```
 ## 出力先（複数ページ構成）
 {output_dir}/ 以下に以下のファイルを生成:
-  - css/style.css … 共通スタイルシート
-  - index.html   … トップページ（...）
-  - about.html   … About（...）
-  ...
+  - css/style.css, index.html, about.html, ...
+```
 
-## デザイン参照: WordPress テーマ「○○」（選択時のみ）
-...
+### mode="jinja2" 追加部分
 
-## SEO 設定（設定がある場合のみ）
-...
-
-## プラグイン: 📸 フォトギャラリー（有効時のみ）
-[プラグインの instructions フィールドの内容]
-
-## プラグイン: 📝 ブログ（有効時のみ）
-[プラグインの instructions フィールドの内容]
-
-## 複数ページ共通ルール
-1. 全ページで共通のヘッダー（ナビゲーション）とフッターを持つ
-2. ナビは相対パスリンク（./about.html 等）
-3. 共通CSSは css/style.css に分離
-4. 全ページに OGPタグ、meta description
-5. レスポンシブ・モバイルファースト
-6. セマンティックHTML5、日本語
+```
+## 出力モード: 静的ジェネレータ（Jinja2 テンプレート）
+### テンプレート出力先 (_templates/)
+### コンテンツディレクトリ (content/)
+### テンプレート変数 (site, data, pages, content, page, item)
+### ルール
 ```
 
 プラグインの `instructions` はビルド時に自動的にシステムプロンプトに追加されます。
