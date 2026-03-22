@@ -1637,11 +1637,12 @@ def main(page: ft.Page):
     def _on_open_project_result(e: ft.FilePickerResultEvent):
         if not e.path: return
         proj_dir = Path(e.path)
-        if (proj_dir / "site_data.json").exists():
-            load_project(proj_dir)
-        else:
-            page.open(ft.SnackBar(ft.Text("site_data.json が見つかりません。有効なプロジェクトフォルダを選択してください。")))
-            page.update()
+        if not (proj_dir / "site_data.json").exists():
+            (proj_dir / "output").mkdir(exist_ok=True)
+            d = {"pages": list(DEFAULT_TPL["default_pages"]),
+                 "site": {"style": "", "color_theme": "", "extra_request": ""}}
+            save_json(proj_dir / "site_data.json", d)
+        load_project(proj_dir)
 
     open_project_picker = ft.FilePicker(on_result=_on_open_project_result)
     page.overlay.append(open_project_picker)
