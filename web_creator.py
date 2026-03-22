@@ -75,17 +75,35 @@ def main(page: ft.Page):
         content_area.controls.clear()
 
         # ── 新規プロジェクト ──
-        new_proj_path = ft.TextField(label="作成先フォルダ",
-            value=str(PROJECTS_DIR) + "/",
-            hint_text="例: /home/user/projects/my-cafe-site",
+        new_proj_name = ft.TextField(label="プロジェクト名",
+            hint_text="例: my-cafe-site",
             border_color=C("border"), focused_border_color=C("accent"),
             bgcolor=C("surface"), text_style=ft.TextStyle(color=C("text"), size=14),
             label_style=ft.TextStyle(color=C("text2"), size=12), border_radius=8, expand=True)
 
+        new_parent_label = ft.Text(str(PROJECTS_DIR), size=12, color=C("text2"))
+
+        # 親フォルダ選択用の状態
+        new_parent_dir = {"ref": PROJECTS_DIR}
+
+        # FilePicker: 新規プロジェクトの親フォルダ選択
+        def _on_new_parent_picked(e: ft.FilePickerResultEvent):
+            if e.path:
+                new_parent_dir["ref"] = Path(e.path)
+                new_parent_label.value = str(e.path)
+                page.update()
+        new_parent_picker = ft.FilePicker(on_result=_on_new_parent_picked)
+        page.overlay.append(new_parent_picker)
+
+        def _browse_new_parent(e):
+            new_parent_picker.get_directory_path(
+                dialog_title="作成先フォルダを選択",
+                initial_directory=str(new_parent_dir["ref"]))
+
         def _create(e):
-            p = new_proj_path.value.strip()
-            if not p: return
-            proj_dir = Path(p).expanduser().resolve()
+            name = new_proj_name.value.strip()
+            if not name: return
+            proj_dir = Path(new_parent_dir["ref"]) / name
             proj_dir.mkdir(parents=True, exist_ok=True)
             (proj_dir / "output").mkdir(exist_ok=True)
             d = {"pages": list(DEFAULT_TPL["default_pages"]),
@@ -93,20 +111,19 @@ def main(page: ft.Page):
             save_json(proj_dir / "site_data.json", d)
             load_project(proj_dir)
 
-        # ── 既存プロジェクトを開く ──
-        open_path = ft.TextField(label="プロジェクトフォルダ",
-            hint_text="例: /home/user/projects/my-cafe-site",
-            border_color=C("border"), focused_border_color=C("accent"),
-            bgcolor=C("surface"), text_style=ft.TextStyle(color=C("text"), size=14),
-            label_style=ft.TextStyle(color=C("text2"), size=12), border_radius=8, expand=True)
+        # ── 既存プロジェクトを開く (FilePicker) ──
+        def _on_open_picked(e: ft.FilePickerResultEvent):
+            if e.path:
+                proj_dir = Path(e.path)
+                if proj_dir.is_dir():
+                    load_project(proj_dir)
+        open_picker = ft.FilePicker(on_result=_on_open_picked)
+        page.overlay.append(open_picker)
 
-        def _open_folder(e):
-            p = open_path.value.strip()
-            if not p: return
-            proj_dir = Path(p).expanduser().resolve()
-            if not proj_dir.is_dir():
-                return
-            load_project(proj_dir)
+        def _browse_open(e):
+            open_picker.get_directory_path(
+                dialog_title="プロジェクトフォルダを選択",
+                initial_directory=str(PROJECTS_DIR))
 
         # ── PROJECTS_DIR 内の既存プロジェクト一覧 ──
         existing = []
@@ -121,7 +138,6 @@ def main(page: ft.Page):
                         content=ft.Row([
                             ft.Icon(ft.Icons.FOLDER_OUTLINED, color=C("accent"), size=20),
                             ft.Text(d.name, size=14, weight=ft.FontWeight.W_600, color=C("text"), expand=True),
-                            ft.Text(str(d), size=11, color=C("text2")),
                         ], spacing=10),
                         bgcolor=C("surface"), border_radius=8, padding=ft.Padding.all(14),
                         border=ft.Border.all(1, C("border")), on_click=_open, ink=True,
@@ -137,9 +153,16 @@ def main(page: ft.Page):
                 # 新規プロジェクト
                 ft.Text("新規プロジェクト", size=14, weight=ft.FontWeight.W_600, color=C("text")),
                 ft.Container(height=8),
-                new_proj_path,
+                new_proj_name,
                 ft.Container(height=8),
-                ft.Button(content=ft.Text("作成"), bgcolor=C("accent"),
+                ft.Row([
+                    ft.Text("作成先:", size=12, color=C("text2")),
+                    new_parent_label,
+                    ft.TextButton("変更...", on_click=_browse_new_parent,
+                        style=ft.ButtonStyle(color=C("accent"))),
+                ], spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                ft.Container(height=8),
+                ft.Button(content=ft.Text("新規作成"), bgcolor=C("accent"),
                     color="white", height=44, on_click=_create),
 
                 ft.Container(height=32),
@@ -149,12 +172,11 @@ def main(page: ft.Page):
                 # 既存プロジェクトを開く
                 ft.Text("プロジェクトを開く", size=14, weight=ft.FontWeight.W_600, color=C("text")),
                 ft.Container(height=8),
-                ft.Row([
-                    open_path,
-                    ft.Button(content=ft.Text("開く"), bgcolor=C("surface"),
-                        color=C("text"), height=44, on_click=_open_folder,
-                        style=ft.ButtonStyle(side=ft.BorderSide(1, C("border")))),
-                ], spacing=8),
+                ft.Button(content=ft.Row([
+                    ft.Icon(ft.Icons.FOLDER_OPEN, color=C("text"), size=18),
+                    ft.Text("フォルダを選択...", color=C("text")),
+                ], spacing=8), bgcolor=C("surface"), height=44, on_click=_browse_open,
+                    style=ft.ButtonStyle(side=ft.BorderSide(1, C("border")))),
 
                 # 既存プロジェクト一覧
                 *([ ft.Container(height=16),
@@ -162,7 +184,7 @@ def main(page: ft.Page):
                     ft.Container(height=8),
                     *existing ] if existing else []),
             ], horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-               scroll=ft.ScrollMode.AUTO, width=560),
+               scroll=ft.ScrollMode.AUTO, width=500),
             expand=True, padding=ft.Padding.all(40),
             alignment=ft.Alignment.TOP_CENTER,
         ))
