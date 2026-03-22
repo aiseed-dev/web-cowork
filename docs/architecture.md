@@ -55,6 +55,8 @@ aiseed web creator は「テンプレート + プラグイン駆動型」のホ�
 web-creator/
 ├── web_creator.py          # メインアプリ（Flet GUI + Agent連携）
 ├── templates/              # テンプレートJSON（ドメイン定義）
+│   ├── personal-blog.json  # ✍️ 個人ブログ
+│   ├── portfolio.json      # 💼 ポートフォリオ
 │   ├── natural-farm.json   # 🌿 自然農法の農家
 │   ├── corporate.json      # 🏢 企業ホームページ
 │   └── mirai-climbing.json # 🧗 クライミンググループ
