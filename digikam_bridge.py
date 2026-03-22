@@ -1,17 +1,51 @@
 """
-digiKam Bridge — digiKam の SQLite データベースから画像・アルバム・タグ情報を読み取る
+digiKam Bridge — digiKam の SQLite / MySQL データベースから画像・アルバム・タグ情報を読み取る
 
-digiKam はデフォルトで SQLite にメタデータを格納する。
-このモジュールは直接 SQLite を読み取り、Digikam-DB ライブラリには依存しない。
+digiKam はデフォルトで SQLite にメタデータを格納するが、MySQL/MariaDB にも対応する。
+テーブルスキーマは SQLite / MySQL で同一。
+このモジュールは直接 DB を読み取り、Digikam-DB ライブラリには依存しない。
 （digiKam 実行中はDBがロックされる可能性があるため注意）
 """
 
 import sqlite3
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Union
 
 
-# ── digiKam DB 自動検出 ──
+# ── 接続設定の型 ──
+
+class SQLiteConfig:
+    """SQLite 接続設定"""
+    __slots__ = ("path",)
+
+    def __init__(self, path: Path):
+        self.path = path
+
+    def __repr__(self):
+        return f"SQLiteConfig({self.path})"
+
+
+class MySQLConfig:
+    """MySQL/MariaDB 接続設定"""
+    __slots__ = ("host", "port", "user", "password", "database")
+
+    def __init__(self, host: str = "127.0.0.1", port: int = 3306,
+                 user: str = "digikam", password: str = "",
+                 database: str = "digikam"):
+        self.host = host
+        self.port = port
+        self.user = user
+        self.password = password
+        self.database = database
+
+    def __repr__(self):
+        return f"MySQLConfig({self.user}@{self.host}:{self.port}/{self.database})"
+
+
+DBConfig = Union[SQLiteConfig, MySQLConfig]
+
+
+# ── digiKam DB 自動検出 (SQLite) ──
 
 _DEFAULT_DB_LOCATIONS = [
     # Linux
@@ -37,11 +71,9 @@ def find_digikam_db(custom_path: str = "") -> Optional[Path]:
             candidate = p / CORE_DB_NAME
             if candidate.exists():
                 return candidate
-            # フォルダ内に digikam*.db があれば使う
             for f in sorted(p.glob("digikam*.db")):
                 return f
         return None
-    # 自動検出
     for loc in _DEFAULT_DB_LOCATIONS:
         candidate = loc / CORE_DB_NAME
         if candidate.exists():
@@ -49,31 +81,93 @@ def find_digikam_db(custom_path: str = "") -> Optional[Path]:
     return None
 
 
-# ── DB 接続ヘルパー ──
+# ── DB 接続の抽象化 ──
 
-def _connect(db_path: Path) -> sqlite3.Connection:
-    """読み取り専用で接続"""
-    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
-    conn.row_factory = sqlite3.Row
-    return conn
+class _DBConnection:
+    """SQLite / MySQL を統一的に扱うラッパー。
+    - placeholder: SQLite='?', MySQL='%s'
+    - row は dict としてアクセス可能
+    """
+
+    def __init__(self, config: DBConfig):
+        self._config = config
+        self._is_mysql = isinstance(config, MySQLConfig)
+        if self._is_mysql:
+            import MySQLdb
+            self._conn = MySQLdb.connect(
+                host=config.host, port=config.port,
+                user=config.user, passwd=config.password,
+                db=config.database, charset="utf8mb4",
+                use_unicode=True,
+            )
+            import MySQLdb.cursors
+            self._cursor_class = MySQLdb.cursors.DictCursor
+        else:
+            self._conn = sqlite3.connect(
+                f"file:{config.path}?mode=ro", uri=True
+            )
+            self._conn.row_factory = sqlite3.Row
+            self._cursor_class = None
+
+    @property
+    def placeholder(self) -> str:
+        return "%s" if self._is_mysql else "?"
+
+    def execute(self, sql: str, params=None) -> list[dict]:
+        """SQL を実行して結果を list[dict] で返す"""
+        if self._is_mysql:
+            cur = self._conn.cursor(self._cursor_class)
+        else:
+            cur = self._conn.cursor()
+        if params:
+            cur.execute(sql, params)
+        else:
+            cur.execute(sql)
+        rows = cur.fetchall()
+        if self._is_mysql:
+            return [dict(r) for r in rows]
+        else:
+            return [dict(r) for r in rows]
+
+    def execute_one(self, sql: str, params=None) -> Optional[dict]:
+        """SQL を実行して最初の1行を返す（なければ None）"""
+        rows = self.execute(sql, params)
+        return rows[0] if rows else None
+
+    def close(self):
+        self._conn.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+def _connect(config: DBConfig) -> _DBConnection:
+    return _DBConnection(config)
+
+
+# ── 後方互換: Path を受け取った場合は SQLiteConfig に変換 ──
+
+def _ensure_config(config_or_path) -> DBConfig:
+    if isinstance(config_or_path, (SQLiteConfig, MySQLConfig)):
+        return config_or_path
+    return SQLiteConfig(Path(config_or_path))
 
 
 # ── アルバムルート（コレクション基底パス）取得 ──
 
-def get_album_roots(db_path: Path) -> list[dict]:
-    """AlbumRoots テーブルからコレクションの基底ディレクトリ一覧を取得。
-    Returns: [{"id": int, "label": str, "path": str, "type": int}, ...]
-    """
-    conn = _connect(db_path)
-    try:
+def get_album_roots(db_config) -> list[dict]:
+    """AlbumRoots テーブルからコレクションの基底ディレクトリ一覧を取得。"""
+    cfg = _ensure_config(db_config)
+    with _connect(cfg) as conn:
         rows = conn.execute(
             "SELECT id, label, specificPath, type FROM AlbumRoots ORDER BY id"
-        ).fetchall()
+        )
         results = []
         for r in rows:
             path = r["specificPath"] or ""
-            # digiKam は volumeId + specificPath でフルパスを構成するが、
-            # ローカルの場合 specificPath がフルパスになっていることが多い
             results.append({
                 "id": r["id"],
                 "label": r["label"] or path,
@@ -81,25 +175,22 @@ def get_album_roots(db_path: Path) -> list[dict]:
                 "type": r["type"],
             })
         return results
-    finally:
-        conn.close()
 
 
 # ── アルバム一覧 ──
 
-def get_albums(db_path: Path, root_id: int = 0) -> list[dict]:
-    """アルバム（ディレクトリ）一覧を取得。
-    Returns: [{"id": int, "root_id": int, "path": str, "caption": str, "date": str, "icon": int}, ...]
-    """
-    conn = _connect(db_path)
-    try:
+def get_albums(db_config, root_id: int = 0) -> list[dict]:
+    """アルバム（ディレクトリ）一覧を取得。"""
+    cfg = _ensure_config(db_config)
+    with _connect(cfg) as conn:
+        ph = conn.placeholder
         q = "SELECT id, albumRoot, relativePath, caption, date, icon FROM Albums"
         params: list = []
         if root_id:
-            q += " WHERE albumRoot = ?"
+            q += f" WHERE albumRoot = {ph}"
             params.append(root_id)
         q += " ORDER BY relativePath"
-        rows = conn.execute(q, params).fetchall()
+        rows = conn.execute(q, params or None)
         return [
             {
                 "id": r["id"],
@@ -111,33 +202,25 @@ def get_albums(db_path: Path, root_id: int = 0) -> list[dict]:
             }
             for r in rows
         ]
-    finally:
-        conn.close()
 
 
 # ── タグ一覧（階層構造） ──
 
-def get_tags(db_path: Path) -> list[dict]:
-    """タグ一覧を取得（階層付き）。
-    Returns: [{"id": int, "pid": int, "name": str, "icon": str}, ...]
-    """
-    conn = _connect(db_path)
-    try:
+def get_tags(db_config) -> list[dict]:
+    """タグ一覧を取得（階層付き）。"""
+    cfg = _ensure_config(db_config)
+    with _connect(cfg) as conn:
         rows = conn.execute(
             "SELECT id, pid, name, icon FROM Tags ORDER BY pid, name"
-        ).fetchall()
+        )
         return [
             {"id": r["id"], "pid": r["pid"], "name": r["name"] or "", "icon": r["icon"] or ""}
             for r in rows
         ]
-    finally:
-        conn.close()
 
 
 def build_tag_tree(tags: list[dict]) -> list[dict]:
-    """フラットなタグリストを階層ツリーに変換。
-    Returns: [{"id", "name", "icon", "children": [...]}, ...]
-    """
+    """フラットなタグリストを階層ツリーに変換。"""
     by_id = {t["id"]: {**t, "children": []} for t in tags}
     roots = []
     for t in tags:
@@ -153,21 +236,18 @@ def build_tag_tree(tags: list[dict]) -> list[dict]:
 # ── 画像一覧 ──
 
 def get_images(
-    db_path: Path,
+    db_config,
     album_id: int = 0,
     tag_id: int = 0,
     rating_min: int = 0,
     limit: int = 200,
     offset: int = 0,
 ) -> list[dict]:
-    """条件に合う画像一覧を取得。
-    Returns: [{"id": int, "name": str, "album_id": int, "album_path": str,
-               "root_path": str, "rating": int, "caption": str, "tags": [str, ...]}, ...]
-    """
-    conn = _connect(db_path)
-    try:
-        # ベースクエリ: Images + Albums + AlbumRoots を JOIN
-        q = """
+    """条件に合う画像一覧を取得。"""
+    cfg = _ensure_config(db_config)
+    with _connect(cfg) as conn:
+        ph = conn.placeholder
+        q = f"""
             SELECT i.id, i.name, i.album AS album_id,
                    a.relativePath AS album_path,
                    ar.specificPath AS root_path,
@@ -183,31 +263,30 @@ def get_images(
         params: list = []
 
         if album_id:
-            q += " AND i.album = ?"
+            q += f" AND i.album = {ph}"
             params.append(album_id)
         if tag_id:
-            q += " AND i.id IN (SELECT imageid FROM ImageTags WHERE tagid = ?)"
+            q += f" AND i.id IN (SELECT imageid FROM ImageTags WHERE tagid = {ph})"
             params.append(tag_id)
         if rating_min > 0:
-            q += " AND COALESCE(ii.rating, 0) >= ?"
+            q += f" AND COALESCE(ii.rating, 0) >= {ph}"
             params.append(rating_min)
 
-        q += " ORDER BY i.name LIMIT ? OFFSET ?"
+        q += f" ORDER BY i.name LIMIT {ph} OFFSET {ph}"
         params.extend([limit, offset])
 
-        rows = conn.execute(q, params).fetchall()
+        rows = conn.execute(q, params)
 
-        # 画像IDリストからタグを一括取得
         image_ids = [r["id"] for r in rows]
         tag_map: dict[int, list[str]] = {}
         if image_ids:
-            placeholders = ",".join("?" * len(image_ids))
+            placeholders = ",".join(ph for _ in image_ids)
             tag_rows = conn.execute(
                 f"""SELECT it.imageid, t.name
                     FROM ImageTags it JOIN Tags t ON it.tagid = t.id
                     WHERE it.imageid IN ({placeholders})""",
                 image_ids,
-            ).fetchall()
+            )
             for tr in tag_rows:
                 tag_map.setdefault(tr["imageid"], []).append(tr["name"])
 
@@ -228,57 +307,49 @@ def get_images(
                 "tags": tag_map.get(r["id"], []),
             })
         return results
-    finally:
-        conn.close()
 
 
 # ── 画像のフルパスを取得 ──
 
-def get_image_full_path(db_path: Path, image_id: int) -> Optional[str]:
+def get_image_full_path(db_config, image_id: int) -> Optional[str]:
     """画像IDからフルファイルパスを返す"""
-    conn = _connect(db_path)
-    try:
-        row = conn.execute(
-            """SELECT ar.specificPath, a.relativePath, i.name
+    cfg = _ensure_config(db_config)
+    with _connect(cfg) as conn:
+        ph = conn.placeholder
+        row = conn.execute_one(
+            f"""SELECT ar.specificPath, a.relativePath, i.name
                FROM Images i
                JOIN Albums a ON i.album = a.id
                JOIN AlbumRoots ar ON a.albumRoot = ar.id
-               WHERE i.id = ?""",
+               WHERE i.id = {ph}""",
             (image_id,),
-        ).fetchone()
+        )
         if not row:
             return None
         root = (row["specificPath"] or "").rstrip("/")
         album = row["relativePath"] or ""
         return f"{root}{album}/{row['name']}"
-    finally:
-        conn.close()
 
 
 # ── 画像メタデータ（EXIF等）取得 ──
 
-def get_image_metadata(db_path: Path, image_id: int) -> dict:
+def get_image_metadata(db_config, image_id: int) -> dict:
     """ImageMetadata テーブルから EXIF 情報を取得"""
-    conn = _connect(db_path)
-    try:
-        row = conn.execute(
-            "SELECT * FROM ImageMetadata WHERE imageid = ?", (image_id,)
-        ).fetchone()
-        if not row:
-            return {}
-        return dict(row)
-    finally:
-        conn.close()
+    cfg = _ensure_config(db_config)
+    with _connect(cfg) as conn:
+        ph = conn.placeholder
+        row = conn.execute_one(
+            f"SELECT * FROM ImageMetadata WHERE imageid = {ph}", (image_id,)
+        )
+        return row or {}
 
 
 # ── タグで画像数をカウント ──
 
-def count_images_by_tag(db_path: Path) -> list[dict]:
-    """各タグに紐づく画像数を返す。
-    Returns: [{"tag_id": int, "tag_name": str, "count": int}, ...]
-    """
-    conn = _connect(db_path)
-    try:
+def count_images_by_tag(db_config) -> list[dict]:
+    """各タグに紐づく画像数を返す。"""
+    cfg = _ensure_config(db_config)
+    with _connect(cfg) as conn:
         rows = conn.execute(
             """SELECT t.id AS tag_id, t.name AS tag_name, COUNT(it.imageid) AS cnt
                FROM Tags t
@@ -286,18 +357,16 @@ def count_images_by_tag(db_path: Path) -> list[dict]:
                GROUP BY t.id
                HAVING cnt > 0
                ORDER BY cnt DESC"""
-        ).fetchall()
+        )
         return [{"tag_id": r["tag_id"], "tag_name": r["tag_name"], "count": r["cnt"]} for r in rows]
-    finally:
-        conn.close()
 
 
 # ── アルバムごとの画像数 ──
 
-def count_images_by_album(db_path: Path) -> list[dict]:
+def count_images_by_album(db_config) -> list[dict]:
     """各アルバムの画像数を返す。"""
-    conn = _connect(db_path)
-    try:
+    cfg = _ensure_config(db_config)
+    with _connect(cfg) as conn:
         rows = conn.execute(
             """SELECT a.id, a.relativePath AS path, ar.specificPath AS root_path,
                       COUNT(i.id) AS cnt
@@ -307,58 +376,65 @@ def count_images_by_album(db_path: Path) -> list[dict]:
                GROUP BY a.id
                HAVING cnt > 0
                ORDER BY a.relativePath"""
-        ).fetchall()
+        )
         return [
             {"album_id": r["id"], "path": r["path"], "root_path": (r["root_path"] or "").rstrip("/"),
              "count": r["cnt"]}
             for r in rows
         ]
-    finally:
-        conn.close()
 
 
 # ── ユーティリティ ──
 
-def is_valid_db(db_path: Path) -> bool:
-    """指定パスが有効な digiKam DB かどうかチェック"""
-    if not db_path or not db_path.exists():
-        return False
+def is_valid_db(db_config) -> bool:
+    """指定設定が有効な digiKam DB かどうかチェック"""
+    cfg = _ensure_config(db_config)
+    if isinstance(cfg, SQLiteConfig):
+        if not cfg.path or not cfg.path.exists():
+            return False
     try:
-        conn = _connect(db_path)
-        # AlbumRoots テーブルの存在確認
-        conn.execute("SELECT COUNT(*) FROM AlbumRoots").fetchone()
-        conn.close()
+        with _connect(cfg) as conn:
+            conn.execute("SELECT COUNT(*) FROM AlbumRoots")
         return True
     except Exception:
         return False
 
 
-def get_db_stats(db_path: Path) -> dict:
-    """DB の基本統計を返す"""
-    conn = _connect(db_path)
+def is_mysql_available() -> bool:
+    """MySQLdb (mysqlclient) がインストールされているか"""
     try:
-        img_count = conn.execute("SELECT COUNT(*) AS c FROM Images WHERE category = 1").fetchone()["c"]
-        album_count = conn.execute("SELECT COUNT(*) AS c FROM Albums").fetchone()["c"]
-        tag_count = conn.execute("SELECT COUNT(*) AS c FROM Tags").fetchone()["c"]
-        return {"images": img_count, "albums": album_count, "tags": tag_count}
-    finally:
-        conn.close()
+        import MySQLdb  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def get_db_stats(db_config) -> dict:
+    """DB の基本統計を返す"""
+    cfg = _ensure_config(db_config)
+    with _connect(cfg) as conn:
+        img = conn.execute_one("SELECT COUNT(*) AS c FROM Images WHERE category = 1")
+        alb = conn.execute_one("SELECT COUNT(*) AS c FROM Albums")
+        tag = conn.execute_one("SELECT COUNT(*) AS c FROM Tags")
+        return {
+            "images": img["c"] if img else 0,
+            "albums": alb["c"] if alb else 0,
+            "tags": tag["c"] if tag else 0,
+        }
 
 
 # ── ギャラリー向け一括エクスポート ──
 
-def export_for_gallery(db_path: Path, image_ids: list[int]) -> list[dict]:
-    """選択した画像をギャラリーテンプレート用のデータに変換。
-    Returns: [{"photo": "", "caption": str, "tags": str, "date": str, "rating": str}, ...]
-    """
+def export_for_gallery(db_config, image_ids: list[int]) -> list[dict]:
+    """選択した画像をギャラリーテンプレート用のデータに変換。"""
     rating_map = {5: "★★★★★", 4: "★★★★", 3: "★★★", 2: "★★", 1: "★", 0: "なし"}
-    conn = _connect(db_path)
-    try:
+    cfg = _ensure_config(db_config)
+    with _connect(cfg) as conn:
+        ph = conn.placeholder
         results = []
         for img_id in image_ids:
-            # 基本情報
-            row = conn.execute(
-                """SELECT i.name, ar.specificPath, a.relativePath,
+            row = conn.execute_one(
+                f"""SELECT i.name, ar.specificPath, a.relativePath,
                           COALESCE(ii.rating, 0) AS rating,
                           COALESCE(ic.comment, '') AS caption,
                           COALESCE(ii.creationDate, '') AS creation_date
@@ -367,28 +443,26 @@ def export_for_gallery(db_path: Path, image_ids: list[int]) -> list[dict]:
                    JOIN AlbumRoots ar ON a.albumRoot = ar.id
                    LEFT JOIN ImageInformation ii ON i.id = ii.imageid
                    LEFT JOIN ImageComments ic ON i.id = ic.imageid AND ic.type = 1
-                   WHERE i.id = ?""",
+                   WHERE i.id = {ph}""",
                 (img_id,),
-            ).fetchone()
+            )
             if not row:
                 continue
-            # タグ
             tag_rows = conn.execute(
-                "SELECT t.name FROM ImageTags it JOIN Tags t ON it.tagid = t.id WHERE it.imageid = ?",
+                f"SELECT t.name FROM ImageTags it JOIN Tags t ON it.tagid = t.id WHERE it.imageid = {ph}",
                 (img_id,),
-            ).fetchall()
+            )
             tags = [t["name"] for t in tag_rows if t["name"] and t["name"] != "_Digikam_Internal_Tags_"]
 
-            # 日付をフォーマット
             date_str = ""
             if row["creation_date"]:
                 try:
-                    date_str = row["creation_date"][:10]  # YYYY-MM-DD
+                    date_str = row["creation_date"][:10]
                 except (IndexError, TypeError):
                     pass
 
             results.append({
-                "photo": "",  # optimize_image 後にパスが入る
+                "photo": "",
                 "caption": row["caption"],
                 "tags": ", ".join(tags),
                 "date": date_str,
@@ -397,5 +471,3 @@ def export_for_gallery(db_path: Path, image_ids: list[int]) -> list[dict]:
                 "_image_id": img_id,
             })
         return results
-    finally:
-        conn.close()
