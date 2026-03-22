@@ -37,7 +37,7 @@ def open_digikam_browser(page: ft.Page, theme: dict, output_dir: Path,
             if found and dkb.is_valid_db(found):
                 config["digikam_db_path"] = str(found)
                 CONFIG_FILE.write_text(json.dumps(config, ensure_ascii=False, indent=2), "utf-8")
-                page.close(setup_dlg)
+                page.pop_dialog()
                 open_digikam_browser(page, theme, output_dir, multiple, on_select)
             else:
                 status_text.value = "有効な digiKam データベースが見つかりません"
@@ -60,13 +60,13 @@ def open_digikam_browser(page: ft.Page, theme: dict, output_dir: Path,
                 status_text,
             ], tight=True, width=500),
             actions=[
-                ft.TextButton("キャンセル", on_click=lambda e: page.close(setup_dlg)),
+                ft.TextButton("キャンセル", on_click=lambda e: page.pop_dialog()),
                 ft.Button(content=ft.Text("保存して開く"), bgcolor=theme["accent"],
                           color="white", on_click=_save_path),
             ],
             bgcolor=theme["dark"],
         )
-        page.open(setup_dlg)
+        page.show_dialog(setup_dlg)
         return
 
     # ── DB が有効 → ブラウザ本体 ──
@@ -108,7 +108,7 @@ def open_digikam_browser(page: ft.Page, theme: dict, output_dir: Path,
             card = ft.Container(
                 content=ft.Column([
                     ft.Image(src=fp, width=140, height=105,
-                             fit=ft.ImageFit.COVER, border_radius=6),
+                             fit=ft.BoxFit.COVER, border_radius=6),
                     ft.Text(subtitle, size=10, color=theme["text2"],
                             max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
                 ], spacing=2, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
@@ -202,7 +202,7 @@ def open_digikam_browser(page: ft.Page, theme: dict, output_dir: Path,
             if src.exists():
                 rel = optimize_image(src, images_dir)
                 result_paths.append(rel)
-        page.close(browser_dlg)
+        page.pop_dialog()
         if result_paths:
             on_select(result_paths, selected)
 
@@ -218,13 +218,13 @@ def open_digikam_browser(page: ft.Page, theme: dict, output_dir: Path,
             width=900, height=550,
         ),
         actions=[
-            ft.TextButton("キャンセル", on_click=lambda e: page.close(browser_dlg)),
+            ft.TextButton("キャンセル", on_click=lambda e: page.pop_dialog()),
             ft.Button(content=ft.Text("選択した画像を使う"), bgcolor=theme["accent"],
                       color="white", on_click=_confirm),
         ],
         bgcolor=theme["dark"],
     )
-    page.open(browser_dlg)
+    page.show_dialog(browser_dlg)
 
     if albums:
         init_images = dkb.get_images(db_path, album_id=albums[0]["album_id"], limit=200)

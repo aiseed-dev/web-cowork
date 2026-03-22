@@ -337,8 +337,7 @@ def main(page: ft.Page):
                             tf.value = e2.control.value.strftime("%Y-%m-%d")
                             page.update()
                     dp = ft.DatePicker(on_change=_on_pick)
-                    page.overlay.append(dp)
-                    dp.open = True
+                    page.show_dialog(dp)
                     page.update()
                 return ft.Row([tf, ft.IconButton(icon=ft.Icons.CALENDAR_MONTH,
                     icon_color=theme["accent"], icon_size=20, on_click=_pick_date)], spacing=4, expand=expand)
@@ -350,8 +349,7 @@ def main(page: ft.Page):
                             tf.value = e2.control.value.strftime("%Y-%m-%d") + " " + (tf.value.split(" ")[-1] if " " in tf.value else "10:00")
                             page.update()
                     dp = ft.DatePicker(on_change=_on_pick)
-                    page.overlay.append(dp)
-                    dp.open = True
+                    page.show_dialog(dp)
                     page.update()
                 return ft.Row([tf, ft.IconButton(icon=ft.Icons.CALENDAR_MONTH,
                     icon_color=theme["accent"], icon_size=20, on_click=_pick_dt)], spacing=4, expand=expand)
@@ -359,7 +357,7 @@ def main(page: ft.Page):
                 # 画像フィールド: digiKam から選択 + プレビュー
                 img_path_field = ft.TextField(value=str(val) if val else "", visible=False)
                 img_preview = ft.Image(src=str(val) if val else "", width=160, height=120,
-                    fit=ft.ImageFit.COVER, border_radius=8, visible=bool(val))
+                    fit=ft.BoxFit.COVER, border_radius=8, visible=bool(val))
                 img_label = ft.Text(
                     os.path.basename(str(val)) if val else "digiKam から選択",
                     size=11, color=theme["text2"], max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
@@ -563,7 +561,7 @@ def main(page: ft.Page):
                         _rebuild_list(sid, list_containers[sid], sec)
                         action = "更新" if is_edit else "追加"
                         add_log(f"✅ {action}: {item.get(label_key,'')}", theme["green"])
-                        dlg.open = False; page.update()
+                        page.pop_dialog(); page.update()
 
                     title_text = f"{sec['title']}を{'編集' if is_edit else '追加'}"
                     h = min(len(sec["fields"])*65, 500)
@@ -576,18 +574,18 @@ def main(page: ft.Page):
                             scroll=ft.ScrollMode.AUTO, height=h)),
                         actions=[
                             ft.TextButton(content=ft.Text("キャンセル"),
-                                on_click=lambda e: (setattr(dlg,'open',False), page.update())),
+                                on_click=lambda e: (page.pop_dialog(), page.update())),
                             ft.Button(content=ft.Text("保存" if is_edit else "追加"),
                                 bgcolor=theme["accent"], color="white", on_click=_save)])
                     return dlg
 
                 def _open_add_dlg(e, sid=sid, sec=sec, lc=lc):
                     dlg = _make_item_dlg(sid, sec, lc)
-                    page.overlay.append(dlg); dlg.open = True; page.update()
+                    page.show_dialog(dlg); page.update()
 
                 def _open_edit_dlg(sid, idx, sec):
                     dlg = _make_item_dlg(sid, sec, list_containers[sid], edit_idx=idx)
-                    page.overlay.append(dlg); dlg.open = True; page.update()
+                    page.show_dialog(dlg); page.update()
 
                 # digiKam 一括インポートボタン（画像フィールドを持つリストのみ）
                 has_photo_field = any(f.get("type") == "image" and not f.get("multiple") for f in sec["fields"])
@@ -692,7 +690,7 @@ def main(page: ft.Page):
         pg_fn=_field("ファイル名",hint="例: gallery.html"); pg_title=_field("タイトル"); pg_desc=_field("内容の説明")
         pg_dlg=ft.AlertDialog(title=ft.Text("ページ追加"),
             content=ft.Container(width=400,content=ft.Column([pg_fn,pg_title,pg_desc],spacing=10,height=200)),
-            actions=[ft.TextButton(content=ft.Text("キャンセル"),on_click=lambda e:(setattr(pg_dlg,'open',False),page.update())),
+            actions=[ft.TextButton(content=ft.Text("キャンセル"),on_click=lambda e:(page.pop_dialog(),page.update())),
                      ft.Button(content=ft.Text("追加"),bgcolor=theme["accent"],color="white",
                         on_click=lambda e:_add_page())])
         def _add_page():
@@ -701,7 +699,7 @@ def main(page: ft.Page):
             if not fn.endswith(".html"): fn+=".html"
             data.setdefault("pages",[]).append({"filename":fn,"title":t,"description":pg_desc.value})
             _save_data(); _rebuild_pages()
-            pg_fn.value="";pg_title.value="";pg_desc.value=""; pg_dlg.open=False; page.update()
+            pg_fn.value="";pg_title.value="";pg_desc.value=""; page.pop_dialog(); page.update()
 
         # ── Site settings ──
         st = data.get("site",{})
@@ -765,7 +763,7 @@ def main(page: ft.Page):
                             page.update()
                         card=ft.Container(
                             content=ft.Column([
-                                ft.Image(src=screenshot,width=200,height=150,fit=ft.ImageFit.COVER,
+                                ft.Image(src=screenshot,width=200,height=150,fit=ft.BoxFit.COVER,
                                     border_radius=ft.border_radius.only(top_left=8,top_right=8)) if screenshot else ft.Container(height=150,bgcolor=theme["border"]),
                                 ft.Container(content=ft.Column([
                                     ft.Text(name,size=12,weight=ft.FontWeight.W_600,color=theme["text"],
@@ -812,7 +810,7 @@ def main(page: ft.Page):
                 ft.Text("生成するHTMLページを自由に追加・削除",size=11,color=theme["text2"]),
                 page_cards,
                 ft.Button(content=ft.Text("＋ ページ追加"),bgcolor=theme["surface"],color=theme["text"],
-                    on_click=lambda e:(page.overlay.append(pg_dlg),setattr(pg_dlg,'open',True),page.update()))]),
+                    on_click=lambda e:(page.show_dialog(pg_dlg),page.update()))]),
             _sec("デザイン参照（WordPressテーマ）",[
                 ft.Text("世界中のデザイナーが作ったWPテーマからデザインの参考を選べます（WordPress自体は不要）",
                     size=11,color=theme["text2"]),
@@ -1451,7 +1449,7 @@ def main(page: ft.Page):
                 if not is_svg:
                     card_content.append(
                         ft.Image(src=str(fpath), width=120, height=120,
-                                 fit=ft.ImageFit.CONTAIN, border_radius=4))
+                                 fit=ft.BoxFit.CONTAIN, border_radius=4))
                 else:
                     card_content.append(
                         ft.Container(
@@ -1506,7 +1504,7 @@ def main(page: ft.Page):
                     if not is_svg:
                         card_items.append(
                             ft.Image(src=str(fp), width=120, height=120,
-                                     fit=ft.ImageFit.CONTAIN, border_radius=4))
+                                     fit=ft.BoxFit.CONTAIN, border_radius=4))
                     else:
                         card_items.append(
                             ft.Container(
