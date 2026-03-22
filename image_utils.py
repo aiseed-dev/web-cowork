@@ -1,11 +1,22 @@
 """aiseed web creator — ユーティリティ＆画像最適化"""
 
-import json, shutil
+import json, platform, shutil
 from pathlib import Path
 
 BASE_DIR = Path(__file__).parent
 TEMPLATES_DIR = BASE_DIR / "templates"
 CONFIG_FILE = BASE_DIR / "config.json"
+
+
+def default_projects_dir():
+    """OS別のデフォルトプロジェクト保存先を返す"""
+    system = platform.system()
+    if system == "Windows":
+        return Path.home() / "Documents" / "aiseed-websites"
+    elif system == "Darwin":  # macOS
+        return Path.home() / "Documents" / "aiseed-websites"
+    else:  # Linux
+        return Path.home() / "aiseed-websites"
 
 
 def _resolve_projects_dir():
@@ -18,7 +29,7 @@ def _resolve_projects_dir():
         p = Path(custom).expanduser().resolve()
         p.mkdir(parents=True, exist_ok=True)
         return p
-    return BASE_DIR / "projects"
+    return default_projects_dir()
 
 
 PROJECTS_DIR = _resolve_projects_dir()
