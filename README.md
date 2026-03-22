@@ -59,7 +59,21 @@ python web_creator.py
 
 ## 画像管理 — digiKam
 
-サイトで使う画像の管理には [digiKam](https://www.digikam.org/) を使用します。
+サイトで使う画像の管理には [digiKam](https://www.digikam.org/) を使用します。aiseed は digiKam の SQLite データベースを直接読み取るため、**ネイティブパッケージでのインストールが必要です。**
+
+```bash
+# Ubuntu / Debian
+sudo apt install digikam
+
+# macOS
+brew install --cask digikam
+
+# Windows
+# 公式サイトからインストーラーをダウンロード
+# https://www.digikam.org/download/
+```
+
+> **Flatpak・Snap 版は使用できません。** サンドボックスにより、aiseed から digiKam のデータベースにアクセスできないためです。
 
 - **画像フィールド** — digiKam ブラウザから写真を選択（WebP 自動変換）
 - **一括インポート** — タグ・タイトル・説明のメタデータごと一括登録
