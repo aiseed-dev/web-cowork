@@ -28,20 +28,20 @@
 - HTML/CSS/JS を直接生成するので **WordPress 不要、サーバー代 0 円**（Cloudflare Pages）
 - 生成物はすべて手元のファイル。**ベンダーロックインなし**
 
-**必要なもの:** Python 3.10 以上 + [Claude Pro/Max](https://claude.ai/) のみ。Node.js 不要。
+**必要なもの:** [Claude Code](https://code.claude.com/docs/en/overview) + Python 3.10 以上のみ。Node.js 不要。
 
 ## セットアップ
+
+### 1. Claude Code をインストール
+
+まだの方は [公式ガイド](https://code.claude.com/docs/en/overview) を参照してください。ターミナル・VS Code・デスクトップアプリなど、お好みの環境で使えます。
+
+### 2. aiseed web creator をセットアップ
 
 ```bash
 git clone https://github.com/aiseed-lab/web-creator.git
 cd web-creator
 pip install -r requirements.txt
-```
-
-初回のみ Claude にログイン:
-
-```bash
-claude login
 ```
 
 ## 使い方
