@@ -80,6 +80,24 @@ def main(page: ft.Page):
             bgcolor=C("surface"), text_style=ft.TextStyle(color=C("text"), size=14),
             label_style=ft.TextStyle(color=C("text2"), size=12), border_radius=8, expand=True)
 
+        open_path = ft.TextField(label="フォルダパス", hint_text="例: /home/user/my-site",
+            border_color=C("border"), focused_border_color=C("accent"),
+            bgcolor=C("surface"), text_style=ft.TextStyle(color=C("text"), size=14),
+            label_style=ft.TextStyle(color=C("text2"), size=12), border_radius=8, expand=True)
+
+        def _open_folder(e):
+            p = open_path.value.strip()
+            if not p: return
+            proj_dir = Path(p).expanduser().resolve()
+            if not proj_dir.is_dir():
+                proj_dir.mkdir(parents=True, exist_ok=True)
+            if not (proj_dir / "site_data.json").exists():
+                (proj_dir / "output").mkdir(exist_ok=True)
+                d = {"pages": list(DEFAULT_TPL["default_pages"]),
+                     "site": {"style": "", "color_theme": "", "extra_request": ""}}
+                save_json(proj_dir / "site_data.json", d)
+            load_project(proj_dir)
+
         def _create(e):
             name = proj_name.value.strip().replace(" ", "-").lower()
             if not name: return
@@ -125,16 +143,14 @@ def main(page: ft.Page):
                 ], spacing=8),
                 ft.Container(height=16),
                 # プロジェクトを開く
-                ft.Button(
-                    content=ft.Row([
-                        ft.Icon(ft.Icons.FOLDER_OPEN_OUTLINED, color=C("accent"), size=20),
-                        ft.Text("プロジェクトを開く", size=14, color=C("text")),
-                    ], spacing=8, alignment=ft.MainAxisAlignment.CENTER),
-                    bgcolor=C("surface"), height=44,
-                    style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=8),
-                                         side=ft.BorderSide(1, C("border"))),
-                    on_click=_open_project_folder,
-                ),
+                ft.Text("プロジェクトを開く", size=14, weight=ft.FontWeight.W_600, color=C("text")),
+                ft.Container(height=8),
+                ft.Row([
+                    open_path,
+                    ft.Button(content=ft.Text("開く"), bgcolor=C("surface"),
+                        color=C("text"), height=44, on_click=_open_folder,
+                        style=ft.ButtonStyle(side=ft.BorderSide(1, C("border")))),
+                ], spacing=8),
                 ft.Container(height=32),
                 # 既存プロジェクト
                 *([ ft.Text("既存プロジェクト", size=14, weight=ft.FontWeight.W_600, color=C("text")),
@@ -1632,22 +1648,7 @@ def main(page: ft.Page):
         ))
         page.update()
 
-    # ── FilePicker for "Open Project" ──
-    open_project_picker = ft.FilePicker()
-    page.overlay.append(open_project_picker)
-
-    def _open_project_folder(e):
-        async def _do():
-            result = await open_project_picker.get_directory_path(dialog_title="プロジェクトフォルダを選択")
-            if not result: return
-            proj_dir = Path(result)
-            if not (proj_dir / "site_data.json").exists():
-                (proj_dir / "output").mkdir(exist_ok=True)
-                d = {"pages": list(DEFAULT_TPL["default_pages"]),
-                     "site": {"style": "", "color_theme": "", "extra_request": ""}}
-                save_json(proj_dir / "site_data.json", d)
-            load_project(proj_dir)
-        page.run_task(_do)
+    # ── Open Project ──
 
     # ── Start ──
     page.add(content_area)
