@@ -8,7 +8,8 @@ aiseed web creator は「テンプレート + プラグイン駆動型」のホ�
 **設計原則:**
 - テンプレートJSON 1ファイルが UI・プロンプト・データ構造のすべてを定義
 - プラグインがテンプレート横断の共通機能を提供（ブログ、ギャラリー等）
-- Claude Agent SDK がサイトを自律生成（ユーザーはコードを書かない）
+- 2つの独立したビルド方式（Claude 直接生成 / 静的ジェネレータ）を共存
+- site_data.json がメインのデータソース（GUI フォームで入力）
 - pure HTML/CSS/JS 出力（フレームワーク依存なし）
 - Python のみで動作（Node.js 不要）
 
@@ -18,22 +19,24 @@ aiseed web creator は「テンプレート + プラグイン駆動型」のホ�
 ┌──────────────────────────────────────────────────────────────┐
 │                      Flet GUI (Python)                       │
 │                                                              │
-│  ┌──────────────────┐  ┌──────────┐  ┌──────────────────┐   │
-│  │ 📋 データタブ      │  │ ⚡ ビルド │  │ ☁️ デプロイ       │   │
-│  │(テンプレート+       │  │(チャット)  │  │(CF / SSH / FTP)  │   │
-│  │ プラグインフォーム)  │  │          │  │                  │   │
-│  └────────┬─────────┘  └─────┬────┘  └────────┬─────────┘   │
-│           │                  │                 │              │
-│     ┌─────▼──────┐    ┌─────▼──────────┐  ┌──▼────────┐     │
-│     │site_data   │    │Claude Agent    │  │CF API     │     │
-│     │  .json     │    │   SDK          │  │SSH rsync  │     │
-│     └────────────┘    └──────┬─────────┘  │FTP        │     │
-│                              │            └───────────┘     │
-│     ┌────────────┐     ┌─────┴──────┐                       │
-│     │ digiKam    │     │ MCP Server │                       │
-│     │ Browser    │     │  (aiseed)  │                       │
-│     │(SQLite直読)│     └────────────┘                       │
-│     └────────────┘                                          │
+│  ┌──────────────────┐  ┌──────────────────┐  ┌───────────────┐│
+│  │ 📋 データタブ      │  │ ⚡ ビルドタブ       │  │ ☁️ デプロイ     ││
+│  │(テンプレート+       │  │ ┌──────────────┐ │  │(CF/SSH/FTP)   ││
+│  │ プラグインフォーム)  │  │ │方式A:Claude  │ │  │               ││
+│  └────────┬─────────┘  │ │  直接生成     │ │  └──────┬────────┘│
+│           │             │ ├──────────────┤ │         │         │
+│     ┌─────▼──────┐      │ │方式B:静的    │ │  ┌──────▼──────┐  │
+│     │site_data   │      │ │  ジェネレータ │ │  │CF API      │  │
+│     │  .json     │      │ └──────┬───────┘ │  │SSH rsync   │  │
+│     └────────────┘      └────────┼─────────┘  │FTP         │  │
+│                                  │             └────────────┘  │
+│     ┌────────────┐        ┌──────┴──────┐                      │
+│     │ digiKam    │        │             │                      │
+│     │ Browser    │   ┌────┴────┐  ┌─────┴──────┐              │
+│     │(SQLite直読)│   │Claude   │  │Jinja2      │              │
+│     └────────────┘   │Agent SDK│  │+Markdown   │              │
+│                      │+MCP    │  │(API不使用) │              │
+│                      └────────┘  └────────────┘              │
 └──────────────────────────────────────────────────────────────┘
                         │
                         ▼
@@ -62,12 +65,15 @@ web-creator/
 │   └── blog/               # 📝 ブログ
 │       ├── plugin.json
 │       └── src/
+├── static_generator.py     # 静的サイトジェネレーター（Jinja2 + Markdown）
 ├── projects/               # プロジェクトデータ（実行時に自動生成）
 │   └── {project-name}/
-│       ├── site_data.json  # ユーザー入力データ
+│       ├── site_data.json  # ユーザー入力データ（メインのデータソース）
 │       ├── config.json     # デプロイ設定（CF認証情報）
 │       ├── history.json    # 操作履歴
+│       ├── content/        # Markdown コンテンツ（任意、静的ジェネレータ用）
 │       └── output/         # 生成された HTML/CSS/JS
+│           └── _templates/ # Jinja2 テンプレート（静的ジェネレータ用）
 ├── docs/                   # ドキュメント
 ├── packaging/              # バイナリビルド設定
 ├── requirements.txt        # Python依存パッケージ
@@ -187,7 +193,44 @@ digiKam ブラウザ（Flet GUI）
                          └── log_action → 操作記録
 ```
 
-### 5. MCP Server (aiseed)
+### 5. 静的ジェネレータ（static_generator.py）
+
+Claude API を使わずに、Jinja2 テンプレートからサイトを再生成する仕組みです。
+
+```
+site_data.json ──┐
+                  ├──> Jinja2 レンダリング ──> output/*.html
+content/*.md ────┘         ▲
+                           │
+              _templates/*.j2（Claude が初回生成）
+```
+
+**データソースの優先順位:**
+1. **site_data.json**（メイン）— GUI フォームで入力した構造化データ
+2. **content/*.md**（補助）— Markdown の本文。テンプレート変数 `content` で渡される
+
+Markdown は front matter + 本文の形式:
+```markdown
+---
+title: ページタイトル
+slug: about
+---
+本文（Markdown 記法）
+```
+
+テンプレート側では `content` が空なら site_data からフォールバック:
+```jinja2
+{% if content %}
+  {{ content | safe }}
+{% else %}
+  {{ data.basic.description }}
+{% endif %}
+```
+
+**コレクション:** `content/blog/*.md` のようにサブディレクトリに置くと、
+ディレクトリ名がコレクションキーとして認識される（site_data の同名キーとマージ）。
+
+### 6. MCP Server (aiseed)
 
 プロジェクトごとに MCP サーバーを生成し、Claude にプロジェクトデータへのアクセス手段を提供します。
 
@@ -198,7 +241,7 @@ digiKam ブラウザ（Flet GUI）
 | `save_deploy_config` | デプロイ設定の保存 |
 | `log_action` | 操作履歴の記録 |
 
-### 6. デプロイ
+### 7. デプロイ
 
 3つの方式に対応:
 
@@ -208,7 +251,7 @@ digiKam ブラウザ（Flet GUI）
 | SSH (rsync) | subprocess で rsync 実行 | VPS、さくらサーバー等 |
 | FTP | ftplib | レンタルサーバー |
 
-### 7. WordPress テーマ参照
+### 8. WordPress テーマ参照
 
 WordPress.org の Theme API を使い、デザインの参考テーマを検索・選択できます。
 
@@ -224,35 +267,33 @@ WordPress.org の Theme API を使い、デザインの参考テーマを検索�
                             + digiKam 画像選択
                                  │
                                  ▼
-                          [site_data.json]
+                          [site_data.json]  ← メインのデータソース
                                  │
-                            生成ボタン
-                                 │
-                                 ▼
-                      [system_prompt 構築]
-                       ├── テンプレートのコンテキスト
-                       ├── プラグインの instructions
-                       ├── ページ構成
-                       ├── WPテーマ参照（任意）
-                       └── SEO 設定
-                                 │
-                                 ▼
-                      [Claude Agent SDK]
-                       ├── MCP: get_site_data
-                       ├── Write: HTML/CSS/JS
-                       └── log_action: 履歴
-                                 │
-                                 ▼
-                          [output/ ディレクトリ]
-                           ├── index.html
-                           ├── css/style.css
-                           ├── images/*.webp
-                           └── (各ページ)
-                                 │
-                     ┌───────────┴───────────┐
-                     ▼                       ▼
-              [ローカルプレビュー]     [デプロイ]
-              http://localhost:8080    CF / SSH / FTP
+                        ┌────────┴────────┐
+                        ▼                 ▼
+               方式A: Claude        方式B: 静的ジェネレータ
+               直接生成              │
+                 │              ┌────┴────────────┐
+                 │              ▼                  ▼
+                 │       [テンプレート生成]   [サイト生成]
+                 │       Claude が .j2 作成   Jinja2 レンダリング
+                 │       （初回のみ）         （API 不使用）
+                 │              │                  ▲
+                 │              ▼                  │
+                 │       _templates/*.j2 ──────────┤
+                 │       content/*.md（任意）───────┘
+                 │
+                 ▼                 ▼
+          [output/ ディレクトリ]  ← どちらも同じ場所に出力
+           ├── index.html
+           ├── css/style.css
+           ├── images/*.webp
+           └── (各ページ)
+                 │
+     ┌───────────┴───────────┐
+     ▼                       ▼
+[ローカルプレビュー]     [デプロイ]
+http://localhost:8080    CF / SSH / FTP
 ```
 
 ## 技術スタック
@@ -260,8 +301,10 @@ WordPress.org の Theme API を使い、デザインの参考テーマを検索�
 | レイヤー | 技術 | 役割 |
 |----------|------|------|
 | GUI | Flet (Flutter for Python) | クロスプラットフォーム UI |
-| AI | Claude Agent SDK | サイト自律生成 |
+| AI | Claude Agent SDK | サイト自律生成（直接生成モード） |
 | ツール連携 | MCP (Model Context Protocol) | Claude にデータアクセス提供 |
+| テンプレート | Jinja2 | 静的ジェネレータのテンプレートエンジン |
+| Markdown | markdown-it-py | コンテンツの Markdown → HTML 変換 |
 | 画像管理 | digiKam + Pillow | 写真選択・WebP変換 |
 | HTTP | requests | WP API / CF API 呼び出し |
 | デプロイ | Cloudflare Pages API / rsync / ftplib | 静的サイトホスティング |

@@ -30,6 +30,9 @@ aiseed web creator の開発計画です。
 - [x] SEO 設定パネル（GA/GTM, meta, OGP, 構造化データ, noindex）
 - [x] SSH (rsync) デプロイ対応
 - [x] FTP デプロイ対応
+- [x] 静的ジェネレータ（Jinja2 テンプレート + site_data.json で API 不使用の再生成）
+- [x] Claude 直接生成と静的ジェネレータの2方式選択 UI
+- [x] content/*.md による Markdown コンテンツ対応
 
 ## v0.3.0 — 品質・安定性
 
