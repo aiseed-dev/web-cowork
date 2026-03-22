@@ -74,14 +74,28 @@ def main(page: ft.Page):
     def show_start_screen():
         content_area.controls.clear()
 
-        # 新規プロジェクト作成フォーム
-        proj_name = ft.TextField(label="プロジェクト名", hint_text="例: my-cafe-site",
+        # ── 新規プロジェクト ──
+        new_proj_path = ft.TextField(label="作成先フォルダ",
+            value=str(PROJECTS_DIR) + "/",
+            hint_text="例: /home/user/projects/my-cafe-site",
             border_color=C("border"), focused_border_color=C("accent"),
             bgcolor=C("surface"), text_style=ft.TextStyle(color=C("text"), size=14),
             label_style=ft.TextStyle(color=C("text2"), size=12), border_radius=8, expand=True)
 
-        open_path = ft.TextField(label="フォルダパス", value=str(PROJECTS_DIR),
-            hint_text="例: /home/user/my-site",
+        def _create(e):
+            p = new_proj_path.value.strip()
+            if not p: return
+            proj_dir = Path(p).expanduser().resolve()
+            proj_dir.mkdir(parents=True, exist_ok=True)
+            (proj_dir / "output").mkdir(exist_ok=True)
+            d = {"pages": list(DEFAULT_TPL["default_pages"]),
+                 "site": {"style": "", "color_theme": "", "extra_request": ""}}
+            save_json(proj_dir / "site_data.json", d)
+            load_project(proj_dir)
+
+        # ── 既存プロジェクトを開く ──
+        open_path = ft.TextField(label="プロジェクトフォルダ",
+            hint_text="例: /home/user/projects/my-cafe-site",
             border_color=C("border"), focused_border_color=C("accent"),
             bgcolor=C("surface"), text_style=ft.TextStyle(color=C("text"), size=14),
             label_style=ft.TextStyle(color=C("text2"), size=12), border_radius=8, expand=True)
@@ -91,26 +105,10 @@ def main(page: ft.Page):
             if not p: return
             proj_dir = Path(p).expanduser().resolve()
             if not proj_dir.is_dir():
-                proj_dir.mkdir(parents=True, exist_ok=True)
-            if not (proj_dir / "site_data.json").exists():
-                (proj_dir / "output").mkdir(exist_ok=True)
-                d = {"pages": list(DEFAULT_TPL["default_pages"]),
-                     "site": {"style": "", "color_theme": "", "extra_request": ""}}
-                save_json(proj_dir / "site_data.json", d)
+                return
             load_project(proj_dir)
 
-        def _create(e):
-            name = proj_name.value.strip().replace(" ", "-").lower()
-            if not name: return
-            proj_dir = PROJECTS_DIR / name
-            proj_dir.mkdir(parents=True, exist_ok=True)
-            (proj_dir / "output").mkdir(exist_ok=True)
-            d = {"pages": list(DEFAULT_TPL["default_pages"]),
-                 "site": {"style": "", "color_theme": "", "extra_request": ""}}
-            save_json(proj_dir / "site_data.json", d)
-            load_project(proj_dir)
-
-        # 既存プロジェクト
+        # ── PROJECTS_DIR 内の既存プロジェクト一覧 ──
         existing = []
         if PROJECTS_DIR.exists():
             for d in sorted(PROJECTS_DIR.iterdir()):
@@ -123,6 +121,7 @@ def main(page: ft.Page):
                         content=ft.Row([
                             ft.Icon(ft.Icons.FOLDER_OUTLINED, color=C("accent"), size=20),
                             ft.Text(d.name, size=14, weight=ft.FontWeight.W_600, color=C("text"), expand=True),
+                            ft.Text(str(d), size=11, color=C("text2")),
                         ], spacing=10),
                         bgcolor=C("surface"), border_radius=8, padding=ft.Padding.all(14),
                         border=ft.Border.all(1, C("border")), on_click=_open, ink=True,
@@ -134,16 +133,20 @@ def main(page: ft.Page):
                 ft.Text("aiseed web creator", size=28, weight=ft.FontWeight.W_700, color=C("text"),
                          text_align=ft.TextAlign.CENTER),
                 ft.Container(height=32),
-                # 新規作成
+
+                # 新規プロジェクト
                 ft.Text("新規プロジェクト", size=14, weight=ft.FontWeight.W_600, color=C("text")),
                 ft.Container(height=8),
-                ft.Row([
-                    proj_name,
-                    ft.Button(content=ft.Text("作成"), bgcolor=C("accent"),
-                        color="white", height=44, on_click=_create),
-                ], spacing=8),
+                new_proj_path,
+                ft.Container(height=8),
+                ft.Button(content=ft.Text("作成"), bgcolor=C("accent"),
+                    color="white", height=44, on_click=_create),
+
+                ft.Container(height=32),
+                ft.Divider(color=C("border")),
                 ft.Container(height=16),
-                # プロジェクトを開く
+
+                # 既存プロジェクトを開く
                 ft.Text("プロジェクトを開く", size=14, weight=ft.FontWeight.W_600, color=C("text")),
                 ft.Container(height=8),
                 ft.Row([
@@ -152,13 +155,14 @@ def main(page: ft.Page):
                         color=C("text"), height=44, on_click=_open_folder,
                         style=ft.ButtonStyle(side=ft.BorderSide(1, C("border")))),
                 ], spacing=8),
-                ft.Container(height=32),
-                # 既存プロジェクト
-                *([ ft.Text("既存プロジェクト", size=14, weight=ft.FontWeight.W_600, color=C("text")),
+
+                # 既存プロジェクト一覧
+                *([ ft.Container(height=16),
+                    ft.Text("最近のプロジェクト", size=12, color=C("text2")),
                     ft.Container(height=8),
                     *existing ] if existing else []),
             ], horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-               scroll=ft.ScrollMode.AUTO, width=500),
+               scroll=ft.ScrollMode.AUTO, width=560),
             expand=True, padding=ft.Padding.all(40),
             alignment=ft.Alignment.TOP_CENTER,
         ))
