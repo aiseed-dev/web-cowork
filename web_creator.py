@@ -54,7 +54,7 @@ def _record_recent(proj_dir):
     RECENT_FILE.write_text(json.dumps(entries, ensure_ascii=False, indent=2), "utf-8")
 
 
-def main(page: ft.Page):
+async def main(page: ft.Page):
     page.title = "aiseed web creator"
     page.theme_mode = ft.ThemeMode.DARK
     page.bgcolor = "#141418"
@@ -107,19 +107,14 @@ def main(page: ft.Page):
         """プロジェクト保存先の表示・変更ウィジェットを返す"""
         dir_label = ft.Text(str(PROJECTS_DIR), size=12, color=C("text2"), selectable=True)
 
-        def _on_dir_picked(e):
-            if e.path:
-                _change_projects_dir(e.path)
-                dir_label.value = str(PROJECTS_DIR)
-                # 新規プロジェクトのデフォルト親フォルダも更新するため画面を再構築
-                show_start_screen()
-        dir_picker = ft.FilePicker(on_result=_on_dir_picked)
-        page.overlay.append(dir_picker)
-
-        def _browse_dir(e):
-            dir_picker.get_directory_path(
+        async def _browse_dir(e):
+            path = await ft.FilePicker().get_directory_path(
                 dialog_title="プロジェクト保存先を変更",
                 initial_directory=str(PROJECTS_DIR))
+            if path:
+                _change_projects_dir(path)
+                dir_label.value = str(PROJECTS_DIR)
+                show_start_screen()
 
         return ft.Column([
             ft.Text("プロジェクト保存先", size=14, weight=ft.FontWeight.W_600, color=C("text")),
@@ -148,18 +143,14 @@ def main(page: ft.Page):
         new_parent_dir = {"ref": PROJECTS_DIR}
 
         # FilePicker: 新規プロジェクトの親フォルダ選択
-        def _on_new_parent_picked(e):
-            if e.path:
-                new_parent_dir["ref"] = Path(e.path)
-                new_parent_label.value = str(e.path)
-                page.update()
-        new_parent_picker = ft.FilePicker(on_result=_on_new_parent_picked)
-        page.overlay.append(new_parent_picker)
-
-        def _browse_new_parent(e):
-            new_parent_picker.get_directory_path(
+        async def _browse_new_parent(e):
+            path = await ft.FilePicker().get_directory_path(
                 dialog_title="作成先フォルダを選択",
                 initial_directory=str(new_parent_dir["ref"]))
+            if path:
+                new_parent_dir["ref"] = Path(path)
+                new_parent_label.value = str(path)
+                page.update()
 
         def _create(e):
             name = new_proj_name.value.strip()
@@ -173,18 +164,14 @@ def main(page: ft.Page):
             load_project(proj_dir)
 
         # ── 既存プロジェクトを開く (FilePicker) ──
-        def _on_open_picked(e):
-            if e.path:
-                proj_dir = Path(e.path)
-                if proj_dir.is_dir():
-                    load_project(proj_dir)
-        open_picker = ft.FilePicker(on_result=_on_open_picked)
-        page.overlay.append(open_picker)
-
-        def _browse_open(e):
-            open_picker.get_directory_path(
+        async def _browse_open(e):
+            path = await ft.FilePicker().get_directory_path(
                 dialog_title="プロジェクトフォルダを選択",
                 initial_directory=str(PROJECTS_DIR))
+            if path:
+                proj_dir = Path(path)
+                if proj_dir.is_dir():
+                    load_project(proj_dir)
 
         # ── 最近のプロジェクト（履歴ベース） ──
         recent_entries = _load_recent()
@@ -1696,18 +1683,14 @@ def main(page: ft.Page):
         path_label = ft.Text(default_path, size=13, color=C("text"), selectable=True)
         wizard_dir = {"ref": default_path}
 
-        def _on_wizard_picked(e):
-            if e.path:
-                wizard_dir["ref"] = e.path
-                path_label.value = e.path
-                page.update()
-        wizard_picker = ft.FilePicker(on_result=_on_wizard_picked)
-        page.overlay.append(wizard_picker)
-
-        def _browse_wizard(e):
-            wizard_picker.get_directory_path(
+        async def _browse_wizard(e):
+            path = await ft.FilePicker().get_directory_path(
                 dialog_title="プロジェクト保存先を選択",
                 initial_directory=str(Path.home()))
+            if path:
+                wizard_dir["ref"] = path
+                path_label.value = path
+                page.update()
 
         def _finish(e):
             p = wizard_dir["ref"]
