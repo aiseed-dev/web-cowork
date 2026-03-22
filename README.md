@@ -57,6 +57,14 @@ python web_creator.py
 3. **ビルドタブで生成** — Claude が複数ページサイトを自律生成
 4. **デプロイタブで公開** — Cloudflare Pages / SSH / FTP にワンクリック
 
+## 画像管理 — digiKam
+
+サイトで使う画像の管理には [digiKam](https://www.digikam.org/) を使用します。
+
+- **画像フィールド** — digiKam ブラウザから写真を選択（WebP 自動変換）
+- **一括インポート** — タグ・タイトル・説明のメタデータごと一括登録
+- **タグフィルタ** — digiKam のタグでギャラリーをフィルタリング
+
 ## テンプレート
 
 テンプレート JSON 1ファイルが、UIの配色・フォーム項目・Claude への指示・ページ構成をすべて定義します。
@@ -88,14 +96,6 @@ python web_creator.py
 | 📊 管理ダッシュボード | 問い合わせ管理・アクセス解析をアプリ内で確認 |
 
 プラグインの `data_sections` はデータタブに自動追加されます。詳細は [docs/plugin-spec.md](docs/plugin-spec.md) を参照。
-
-## digiKam 連携
-
-[digiKam](https://www.digikam.org/) で管理している写真をサイトに活用できます。
-
-- **画像フィールド** — digiKam ブラウザから写真を選択（WebP 自動変換）
-- **一括インポート** — タグ・タイトル・説明のメタデータごと一括登録
-- **タグフィルタ** — digiKam のタグでギャラリーをフィルタリング
 
 ## デプロイ
 
