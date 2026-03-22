@@ -32,6 +32,27 @@ from admin_dashboard import build_admin_tab
 #  メインアプリ
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+RECENT_FILE = BASE_DIR / "recent_projects.json"
+MAX_RECENT = 20
+
+def _load_recent():
+    if RECENT_FILE.exists():
+        try: return json.loads(RECENT_FILE.read_text("utf-8"))
+        except Exception: pass
+    return []
+
+def _record_recent(proj_dir):
+    """プロジェクトの保存・読込時に履歴を記録する"""
+    entries = _load_recent()
+    path_str = str(Path(proj_dir).resolve())
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    # 既存エントリを除去して先頭に追加
+    entries = [e for e in entries if e.get("path") != path_str]
+    entries.insert(0, {"path": path_str, "name": Path(proj_dir).name, "last_saved": now})
+    entries = entries[:MAX_RECENT]
+    RECENT_FILE.write_text(json.dumps(entries, ensure_ascii=False, indent=2), "utf-8")
+
+
 def main(page: ft.Page):
     page.title = "aiseed web creator"
     page.theme_mode = ft.ThemeMode.DARK
@@ -125,23 +146,27 @@ def main(page: ft.Page):
                 dialog_title="プロジェクトフォルダを選択",
                 initial_directory=str(PROJECTS_DIR))
 
-        # ── PROJECTS_DIR 内の既存プロジェクト一覧 ──
+        # ── 最近のプロジェクト（履歴ベース） ──
+        recent_entries = _load_recent()
         existing = []
-        if PROJECTS_DIR.exists():
-            for d in sorted(PROJECTS_DIR.iterdir()):
-                if not d.is_dir(): continue
-                df = d / "site_data.json"
-                if df.exists():
-                    def _open(e, path=d):
-                        load_project(path)
-                    existing.append(ft.Container(
-                        content=ft.Row([
-                            ft.Icon(ft.Icons.FOLDER_OUTLINED, color=C("accent"), size=20),
-                            ft.Text(d.name, size=14, weight=ft.FontWeight.W_600, color=C("text"), expand=True),
-                        ], spacing=10),
-                        bgcolor=C("surface"), border_radius=8, padding=ft.Padding.all(14),
-                        border=ft.Border.all(1, C("border")), on_click=_open, ink=True,
-                    ))
+        for entry in recent_entries:
+            p = Path(entry["path"])
+            if not p.is_dir(): continue
+            last_saved = entry.get("last_saved", "")
+            def _open(e, path=p):
+                load_project(path)
+            existing.append(ft.Container(
+                content=ft.Row([
+                    ft.Icon(ft.Icons.FOLDER_OUTLINED, color=C("accent"), size=20),
+                    ft.Column([
+                        ft.Text(p.name, size=14, weight=ft.FontWeight.W_600, color=C("text")),
+                        ft.Text(str(p), size=11, color=C("text2")),
+                    ], spacing=2, expand=True),
+                    ft.Text(last_saved, size=11, color=C("text2")),
+                ], spacing=10),
+                bgcolor=C("surface"), border_radius=8, padding=ft.Padding.all(14),
+                border=ft.Border.all(1, C("border")), on_click=_open, ink=True,
+            ))
 
         content_area.controls.append(ft.Container(
             content=ft.Column([
@@ -190,12 +215,20 @@ def main(page: ft.Page):
         ))
         page.update()
 
+    def _save_data():
+        """site_data.json を保存し、最近のプロジェクト履歴を更新する"""
+        proj_dir = current_project_dir["ref"]
+        if proj_dir:
+            _save_data()
+            _record_recent(proj_dir)
+
     def load_project(proj_dir):
         nonlocal data, is_building
         current_project_dir["ref"] = proj_dir
         data_file = proj_dir / "site_data.json"
         data.clear()
         data.update(load_json(data_file, {}))
+        _record_recent(proj_dir)
 
         # テンプレートがあれば読む、なければデフォルト
         tpl = None
@@ -428,7 +461,7 @@ def main(page: ft.Page):
                         idx = i
                         def _del(e, sid=sid, idx=idx):
                             data[sid].pop(idx)
-                            save_json(proj_dir / "site_data.json", data)
+                            _save_data()
                             _rebuild_list(sid, list_containers[sid], sec)
                             page.update()
                         def _edit(e, sid=sid, idx=idx, sec=sec):
@@ -480,7 +513,7 @@ def main(page: ft.Page):
                             data[sid][edit_idx] = item
                         else:
                             data.setdefault(sid, []).append(item)
-                        save_json(proj_dir / "site_data.json", data)
+                        _save_data()
                         _rebuild_list(sid, list_containers[sid], sec)
                         action = "更新" if is_edit else "追加"
                         add_log(f"✅ {action}: {item.get(label_key,'')}", theme["green"])
@@ -541,7 +574,7 @@ def main(page: ft.Page):
                                 valid_keys = {f["key"] for f in sec["fields"]}
                                 item = {k: v for k, v in item.items() if k in valid_keys}
                                 data.setdefault(sid, []).append(item)
-                            save_json(proj_dir / "site_data.json", data)
+                            _save_data()
                             _rebuild_list(sid, list_containers[sid], sec)
                             add_log(f"📸 digiKam から {len(paths)}枚を一括インポート", theme["green"])
                             page.update()
@@ -575,7 +608,7 @@ def main(page: ft.Page):
                                     existing.append(post)
                                     added += 1
                             data[sid] = existing
-                            save_json(proj_dir / "site_data.json", data)
+                            _save_data()
                             _rebuild_list(sid, list_containers[sid], sec)
                             add_log(f"✅ WordPress インポート: {added}件追加（{len(posts)}件中）", theme["green"])
                         except Exception as ex:
@@ -596,7 +629,7 @@ def main(page: ft.Page):
             for i, pg in enumerate(data.get("pages",[])):
                 idx=i
                 def _del_pg(e, idx=idx):
-                    data["pages"].pop(idx); save_json(proj_dir/"site_data.json",data); _rebuild_pages(); page.update()
+                    data["pages"].pop(idx); _save_data(); _rebuild_pages(); page.update()
                 page_cards.controls.append(ft.Container(
                     content=ft.Row([
                         ft.Container(content=ft.Text(f"{i+1}",size=11,color=theme["text2"]),
@@ -621,7 +654,7 @@ def main(page: ft.Page):
             if not fn or not t: return
             if not fn.endswith(".html"): fn+=".html"
             data.setdefault("pages",[]).append({"filename":fn,"title":t,"description":pg_desc.value})
-            save_json(proj_dir/"site_data.json",data); _rebuild_pages()
+            _save_data(); _rebuild_pages()
             pg_fn.value="";pg_title.value="";pg_desc.value=""; pg_dlg.open=False; page.update()
 
         # ── Site settings ──
@@ -679,7 +712,7 @@ def main(page: ft.Page):
                                  "homepage":t.get("homepage",""),
                                  "preview_url":t.get("preview_url","")}
                             data["wp_theme_ref"]=ref
-                            save_json(proj_dir/"site_data.json",data)
+                            _save_data()
                             wp_selected_info.value=f"✅ 選択: {ref['name']}（Claudeがこのデザインを参考にします）"
                             wp_selected_info.color=theme["green"]
                             add_log(f"🎨 WPテーマ参照: {ref['name']}",theme["green"])
@@ -708,7 +741,7 @@ def main(page: ft.Page):
 
         def _clear_wp_theme(e):
             data.pop("wp_theme_ref",None)
-            save_json(proj_dir/"site_data.json",data)
+            _save_data()
             wp_selected_info.value="テーマ未選択"
             wp_selected_info.color=theme["text2"]
             page.update()
@@ -721,7 +754,7 @@ def main(page: ft.Page):
                     sec_data[k] = _get_widget_value(w)
                 data[sid] = sec_data
             data["site"] = {"url":s_url.value.strip(),"style":s_style.value,"color_theme":s_color.value,"extra_request":s_extra.value}
-            save_json(proj_dir / "site_data.json", data)
+            _save_data()
             add_log("✅ 保存しました", theme["green"])
             sb = ft.SnackBar(content=ft.Text("保存しました"), bgcolor=theme["green"])
             page.overlay.append(sb); sb.open=True; page.update()
