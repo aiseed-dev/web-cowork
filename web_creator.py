@@ -19,6 +19,7 @@ import requests
 
 import digikam_bridge as dkb
 from image_utils import (BASE_DIR, TEMPLATES_DIR, CONFIG_FILE, PROJECTS_DIR,
+                         default_projects_dir,
                          load_json, save_json, list_templates, optimize_image)
 from digikam_dialog import open_digikam_browser
 from generators import generate_sitemap, generate_feed, sync_to_hub, generate_qr_codes
@@ -91,7 +92,46 @@ def main(page: ft.Page):
             color=color or C("text2"), selectable=True))
         page.update()
 
+    def _change_projects_dir(new_path):
+        """PROJECTS_DIR を変更して config.json に保存する"""
+        nonlocal config
+        resolved = Path(new_path).expanduser().resolve()
+        resolved.mkdir(parents=True, exist_ok=True)
+        config["projects_dir"] = str(resolved)
+        save_json(CONFIG_FILE, config)
+        global PROJECTS_DIR
+        PROJECTS_DIR = resolved
+
     # ━━━ Start screen ━━━
+    def _build_projects_dir_setting():
+        """プロジェクト保存先の表示・変更ウィジェットを返す"""
+        dir_label = ft.Text(str(PROJECTS_DIR), size=12, color=C("text2"), selectable=True)
+
+        def _on_dir_picked(e):
+            if e.path:
+                _change_projects_dir(e.path)
+                dir_label.value = str(PROJECTS_DIR)
+                # 新規プロジェクトのデフォルト親フォルダも更新するため画面を再構築
+                show_start_screen()
+        dir_picker = ft.FilePicker(on_result=_on_dir_picked)
+        page.overlay.append(dir_picker)
+
+        def _browse_dir(e):
+            dir_picker.get_directory_path(
+                dialog_title="プロジェクト保存先を変更",
+                initial_directory=str(PROJECTS_DIR))
+
+        return ft.Column([
+            ft.Text("プロジェクト保存先", size=14, weight=ft.FontWeight.W_600, color=C("text")),
+            ft.Container(height=4),
+            ft.Row([
+                ft.Icon(ft.Icons.FOLDER, color=C("accent"), size=18),
+                dir_label,
+                ft.TextButton("変更...", on_click=_browse_dir,
+                    style=ft.ButtonStyle(color=C("accent"))),
+            ], spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+        ], spacing=0)
+
     def show_start_screen():
         content_area.controls.clear()
 
@@ -108,7 +148,7 @@ def main(page: ft.Page):
         new_parent_dir = {"ref": PROJECTS_DIR}
 
         # FilePicker: 新規プロジェクトの親フォルダ選択
-        def _on_new_parent_picked(e: ft.FilePickerResultEvent):
+        def _on_new_parent_picked(e):
             if e.path:
                 new_parent_dir["ref"] = Path(e.path)
                 new_parent_label.value = str(e.path)
@@ -133,7 +173,7 @@ def main(page: ft.Page):
             load_project(proj_dir)
 
         # ── 既存プロジェクトを開く (FilePicker) ──
-        def _on_open_picked(e: ft.FilePickerResultEvent):
+        def _on_open_picked(e):
             if e.path:
                 proj_dir = Path(e.path)
                 if proj_dir.is_dir():
@@ -208,6 +248,12 @@ def main(page: ft.Page):
                     ft.Text("最近のプロジェクト", size=12, color=C("text2")),
                     ft.Container(height=8),
                     *existing ] if existing else []),
+
+                # プロジェクト保存先の設定
+                ft.Container(height=32),
+                ft.Divider(color=C("border")),
+                ft.Container(height=16),
+                _build_projects_dir_setting(),
             ], horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                scroll=ft.ScrollMode.AUTO, width=500),
             expand=True, padding=ft.Padding.all(40),
@@ -1648,26 +1694,27 @@ def main(page: ft.Page):
 
     # ━━━ 初回セットアップウィザード ━━━
     def show_setup_wizard():
-        default_path = str(Path.home() / "my-websites")
-        path_field = ft.TextField(
-            label="プロジェクト保存先フォルダ", value=default_path,
-            hint_text="例: /home/user/my-websites",
-            border_color="#333", focused_border_color="#6c8ee0",
-            bgcolor="#1e1e2a", text_style=ft.TextStyle(color="#e0e0e0", size=14),
-            label_style=ft.TextStyle(color="#888", size=12), border_radius=8, expand=True)
+        default_path = str(default_projects_dir())
+        path_label = ft.Text(default_path, size=13, color=C("text"), selectable=True)
+        wizard_dir = {"ref": default_path}
 
-        # FilePicker removed – path_field is text-only input
+        def _on_wizard_picked(e):
+            if e.path:
+                wizard_dir["ref"] = e.path
+                path_label.value = e.path
+                page.update()
+        wizard_picker = ft.FilePicker(on_result=_on_wizard_picked)
+        page.overlay.append(wizard_picker)
+
+        def _browse_wizard(e):
+            wizard_picker.get_directory_path(
+                dialog_title="プロジェクト保存先を選択",
+                initial_directory=str(Path.home()))
 
         def _finish(e):
-            p = path_field.value.strip()
+            p = wizard_dir["ref"]
             if not p: return
-            resolved = Path(p).expanduser().resolve()
-            resolved.mkdir(parents=True, exist_ok=True)
-            nonlocal config
-            config["projects_dir"] = str(resolved)
-            save_json(CONFIG_FILE, config)
-            global PROJECTS_DIR
-            PROJECTS_DIR = resolved
+            _change_projects_dir(p)
             show_start_screen()
 
         content_area.controls.clear()
@@ -1675,22 +1722,29 @@ def main(page: ft.Page):
             content=ft.Column([
                 ft.Container(height=60),
                 ft.Text("aiseed web creator", size=28, weight=ft.FontWeight.W_700,
-                         color="#e0e0e0", text_align=ft.TextAlign.CENTER),
+                         color=C("text"), text_align=ft.TextAlign.CENTER),
                 ft.Container(height=8),
                 ft.Text("初回セットアップ", size=18, weight=ft.FontWeight.W_600,
-                         color="#e0e0e0", text_align=ft.TextAlign.CENTER),
+                         color=C("text"), text_align=ft.TextAlign.CENTER),
                 ft.Container(height=16),
                 ft.Text("生成したWebサイトの保存先を選んでください。\n"
                          "このフォルダをGitリポジトリにすれば、GitHubでサイトを管理できます。",
-                         size=13, color="#888", text_align=ft.TextAlign.CENTER),
+                         size=13, color=C("text2"), text_align=ft.TextAlign.CENTER),
                 ft.Container(height=24),
-                path_field,
+                ft.Container(
+                    content=ft.Row([
+                        ft.Icon(ft.Icons.FOLDER, color=C("accent"), size=20),
+                        path_label,
+                    ], spacing=10, expand=True),
+                    bgcolor=C("surface"), border_radius=8, padding=ft.Padding.all(14),
+                    border=ft.Border.all(1, C("border")),
+                ),
                 ft.Container(height=8),
-                ft.Text("※ あとから config.json の projects_dir で変更できます",
-                         size=11, color="#555"),
+                ft.TextButton("フォルダを変更...", on_click=_browse_wizard,
+                    style=ft.ButtonStyle(color=C("accent"))),
                 ft.Container(height=24),
                 ft.Button("始める", icon=ft.Icons.ARROW_FORWARD,
-                    bgcolor="#6c8ee0", color="#fff", height=44,
+                    bgcolor=C("accent"), color="#fff", height=44,
                     on_click=_finish),
             ], horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                width=500, spacing=0),
