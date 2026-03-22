@@ -1634,7 +1634,7 @@ def main(page: ft.Page):
         page.update()
 
     # ── FilePicker for "Open Project" ──
-    def _on_open_project_result(e: ft.FilePickerResultEvent):
+    def _on_open_project_result(e):
         if not e.path: return
         proj_dir = Path(e.path)
         if not (proj_dir / "site_data.json").exists():
