@@ -80,7 +80,8 @@ def main(page: ft.Page):
             bgcolor=C("surface"), text_style=ft.TextStyle(color=C("text"), size=14),
             label_style=ft.TextStyle(color=C("text2"), size=12), border_radius=8, expand=True)
 
-        open_path = ft.TextField(label="フォルダパス", hint_text="例: /home/user/my-site",
+        open_path = ft.TextField(label="フォルダパス", value=str(PROJECTS_DIR),
+            hint_text="例: /home/user/my-site",
             border_color=C("border"), focused_border_color=C("accent"),
             bgcolor=C("surface"), text_style=ft.TextStyle(color=C("text"), size=14),
             label_style=ft.TextStyle(color=C("text2"), size=12), border_radius=8, expand=True)
@@ -524,38 +525,41 @@ def main(page: ft.Page):
                         content=ft.Row([ft.Icon(ft.Icons.PHOTO_LIBRARY, size=16), ft.Text("digiKam 一括インポート")], spacing=4),
                         bgcolor=theme["accent"], color="white", on_click=_dk_bulk_import))
 
-                # WordPress XML インポートボタン（blog セクションのみ）
+                # WordPress XML インポート（blog セクションのみ）
                 if sid == "blog":
-                    wp_picker = ft.FilePicker()
-                    page.overlay.append(wp_picker)
-                    def _wp_import(e, sid=sid, sec=sec, lc=lc, picker=wp_picker):
-                        async def _do():
-                            files = await picker.pick_files(
-                                dialog_title="WordPress XMLファイルを選択",
-                                allowed_extensions=["xml"])
-                            if not files: return
-                            try:
-                                posts = import_wordpress_xml(files[0].path)
-                                if not posts:
-                                    add_log("⚠ 記事が見つかりません", "#eab308"); return
-                                existing = data.get(sid, [])
-                                existing_slugs = {p.get("slug") for p in existing}
-                                added = 0
-                                for p in posts:
-                                    if p["slug"] not in existing_slugs:
-                                        existing.append(p)
-                                        added += 1
-                                data[sid] = existing
-                                save_json(proj_dir / "site_data.json", data)
-                                _rebuild_list(sid, list_containers[sid], sec)
-                                add_log(f"✅ WordPress インポート: {added}件追加（{len(posts)}件中）", theme["green"])
-                            except Exception as ex:
-                                add_log(f"❌ インポートエラー: {ex}", "#ef4444")
-                            page.update()
-                        page.run_task(_do)
-                    list_btns.append(ft.Button(
-                        content=ft.Row([ft.Icon(ft.Icons.UPLOAD_FILE, size=16), ft.Text("WordPress インポート")], spacing=4),
-                        bgcolor=theme["surface"], color=theme["text"], on_click=_wp_import))
+                    wp_xml_path = ft.TextField(label="WordPress XMLファイルパス", hint_text="例: /home/user/export.xml",
+                        border_color=theme["border"], focused_border_color=theme["accent"],
+                        bgcolor=theme["surface"], text_style=ft.TextStyle(color=theme["text"], size=13),
+                        label_style=ft.TextStyle(color=theme["text2"], size=12), border_radius=8, expand=True)
+                    def _wp_import(e, sid=sid, sec=sec, lc=lc, path_field=wp_xml_path):
+                        xml_path = path_field.value.strip() if path_field.value else ""
+                        if not xml_path: return
+                        p = Path(xml_path).expanduser().resolve()
+                        if not p.is_file():
+                            add_log(f"⚠ ファイルが見つかりません: {p}", "#eab308"); return
+                        try:
+                            posts = import_wordpress_xml(str(p))
+                            if not posts:
+                                add_log("⚠ 記事が見つかりません", "#eab308"); return
+                            existing = data.get(sid, [])
+                            existing_slugs = {p.get("slug") for p in existing}
+                            added = 0
+                            for post in posts:
+                                if post["slug"] not in existing_slugs:
+                                    existing.append(post)
+                                    added += 1
+                            data[sid] = existing
+                            save_json(proj_dir / "site_data.json", data)
+                            _rebuild_list(sid, list_containers[sid], sec)
+                            add_log(f"✅ WordPress インポート: {added}件追加（{len(posts)}件中）", theme["green"])
+                        except Exception as ex:
+                            add_log(f"❌ インポートエラー: {ex}", "#ef4444")
+                        page.update()
+                    list_btns.append(ft.Row([wp_xml_path,
+                        ft.Button(
+                            content=ft.Row([ft.Icon(ft.Icons.UPLOAD_FILE, size=16), ft.Text("WP インポート")], spacing=4),
+                            bgcolor=theme["surface"], color=theme["text"], on_click=_wp_import)
+                    ], spacing=8, expand=True))
 
                 sections_ui.append(_sec(sec["title"], [lc, ft.Row(list_btns, spacing=8, wrap=True)]))
 
@@ -910,7 +914,7 @@ def main(page: ft.Page):
             border_color=theme["border"],focused_border_color=theme["accent"],
             bgcolor=theme["surface"],text_style=ft.TextStyle(color=theme["text"],size=13),
             label_style=ft.TextStyle(color=theme["text2"],size=12),border_radius=8,
-            on_change=_switch_bk)
+            on_select=_switch_bk)
         _switch_bk()
         bk_section=ft.Column([
             ft.Divider(color=theme["border"]),
@@ -1249,7 +1253,7 @@ def main(page: ft.Page):
             border_color=theme["border"],focused_border_color=theme["accent"],
             bgcolor=theme["surface"],text_style=ft.TextStyle(color=theme["text"],size=13),
             label_style=ft.TextStyle(color=theme["text2"],size=12),border_radius=8,
-            on_change=_switch_method)
+            on_select=_switch_method)
         deploy_content.controls.append(method_panels.get(saved_method,cf_view))
         if "Cloudflare" not in saved_method:
             deploy_content.controls.append(bk_section)
@@ -1593,14 +1597,7 @@ def main(page: ft.Page):
             bgcolor="#1e1e2a", text_style=ft.TextStyle(color="#e0e0e0", size=14),
             label_style=ft.TextStyle(color="#888", size=12), border_radius=8, expand=True)
 
-        picker = ft.FilePicker()
-        page.overlay.append(picker)
-
-        async def _pick_folder(e):
-            result = await picker.get_directory_path(dialog_title="保存先を選択")
-            if result:
-                path_field.value = result
-                page.update()
+        # FilePicker removed – path_field is text-only input
 
         def _finish(e):
             p = path_field.value.strip()
@@ -1628,12 +1625,7 @@ def main(page: ft.Page):
                          "このフォルダをGitリポジトリにすれば、GitHubでサイトを管理できます。",
                          size=13, color="#888", text_align=ft.TextAlign.CENTER),
                 ft.Container(height=24),
-                ft.Row([
-                    path_field,
-                    ft.IconButton(icon=ft.Icons.FOLDER_OPEN, icon_color="#6c8ee0",
-                                  tooltip="フォルダを選択",
-                                  on_click=_pick_folder),
-                ], spacing=8),
+                path_field,
                 ft.Container(height=8),
                 ft.Text("※ あとから config.json の projects_dir で変更できます",
                          size=11, color="#555"),
