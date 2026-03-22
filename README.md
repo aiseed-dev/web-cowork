@@ -57,6 +57,15 @@ python web_creator.py
 3. **ビルドタブで生成** — Claude が複数ページサイトを自律生成
 4. **デプロイタブで公開** — Cloudflare Pages / SSH / FTP にワンクリック
 
+### 2つのビルドモード
+
+| ボタン | 方式 | 用途 |
+|---|---|---|
+| **⚡ 生成** | Claude が HTML + Jinja2 テンプレートを生成 | 初回作成、デザイン変更 |
+| **📋 クイック生成** | Jinja2 テンプレート + site_data.json で再生成 | テキスト修正、ブログ追加、写真差し替え |
+
+クイック生成は Claude API を使わないため、即座に完了しコストもかかりません。
+
 ## 画像管理 — digiKam
 
 サイトで使う画像の管理には [digiKam](https://www.digikam.org/) を使用します。
@@ -172,6 +181,7 @@ WordPress.org のプロ品質テーマを、デザインの参考として活用
 ```
 web-creator/
 ├── web_creator.py            # メインアプリ（Flet GUI + Agent 連携）
+├── static_generator.py       # Jinja2 静的サイトジェネレーター
 ├── templates/                # テンプレート JSON
 │   ├── natural-farm.json     # 🌿 自然農法の農家
 │   ├── corporate.json        # 🏢 企業ホームページ
@@ -187,6 +197,7 @@ web-creator/
 │       ├── site_data.json
 │       ├── config.json       # デプロイ設定（.gitignore 対象）
 │       └── output/           # 生成された HTML/CSS/JS
+│           └── _templates/   # Jinja2 テンプレート（Claude が生成）
 └── requirements.txt
 ```
 

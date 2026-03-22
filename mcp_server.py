@@ -93,6 +93,35 @@ WordPressは使いません。pure HTML/CSS/JS で、このテーマの雰囲気
 pure HTML/CSS/JS でオリジナルのサイトを生成してください。テーマのコードをコピーするのではなく、
 デザインの方向性を参考にする形です。"""
 
+    jinja2_section = f"""
+## Jinja2 テンプレート生成
+HTML ファイルを生成した後、各ファイルに対応する Jinja2 テンプレート (.j2) も生成してください。
+これにより、データ変更時に API 不要で即座にサイトを再生成できます。
+
+### 保存先
+{output_dir}/_templates/ 以下に HTML と同じ構造で配置:
+  - _templates/base.j2            … 共通レイアウト（header/nav/footer）
+  - _templates/index.html.j2
+  - _templates/about.html.j2      … 各ページ
+  - _templates/css/style.css.j2   … CSS が動的データを含む場合のみ
+
+### テンプレート変数
+  - `site` — site_data.site（url, style, color_theme 等）
+  - `data` — site_data 全体（data.basic, data.contact, data.items 等）
+  - `pages` — ページ構成リスト
+  - `item` — コレクション個別テンプレートでの現在の項目
+
+### コレクションテンプレート
+ブログ記事・イベント等、1テンプレートから複数ページを生成する場合:
+  - ファイル名: _templates/blog/_post.html.j2
+  - `item` 変数に各記事データが渡される（item.slug, item.title 等）
+
+### ルール
+1. base.j2 に {{% block content %}}{{% endblock %}} を定義し、各ページは {{% extends "base.j2" %}} を使う
+2. site_data から来る動的データのみ {{{{ }}}} で参照。静的な装飾テキストはハードコード
+3. HTML 出力を先に完成させてから、それをベースに .j2 テンプレート化する
+"""
+
     return f"""{context}
 
 ## ツール
@@ -127,5 +156,5 @@ pure HTML/CSS/JS でオリジナルのサイトを生成してください。テ
 5. レスポンシブ・モバイルファースト
 6. セマンティックHTML5、日本語
 7. sitemap.xml と robots.txt はシステムが自動生成するのでClaudeは生成しない
-
+{jinja2_section}
 日本語で応答してください。"""

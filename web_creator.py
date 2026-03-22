@@ -26,6 +26,7 @@ from generators import generate_sitemap, generate_feed, sync_to_hub, generate_qr
 from cloudflare_r2 import upload_images_to_r2
 from wordpress_import import import_wordpress_xml
 from mcp_server import create_tools, build_system_prompt
+from static_generator import render_site
 from admin_dashboard import build_admin_tab
 
 
@@ -908,11 +909,39 @@ async def main(page: ft.Page):
             add_log("▶ 自動ビルド開始...",theme["accent"])
             p=_build_prompt()+"\n\nさらに:Readで全ページ品質チェック（リンク整合性、データ反映）。問題あればEdit。"
             threading.Thread(target=_agent,args=(p,True),daemon=True).start()
+        def quick_build(e):
+            nonlocal is_building
+            if is_building: return
+            save_data()
+            templates_dir=output_dir/"_templates"
+            if not templates_dir.exists() or not list(templates_dir.rglob("*.j2")):
+                add_log("テンプレート未生成。先に「生成」を実行してください","#eab308");return
+            is_building=True;build_prog.visible=True;page.update()
+            add_log("クイック生成開始...","#d97706")
+            def _run():
+                nonlocal is_building
+                try:
+                    files=render_site(proj_dir,log_fn=lambda m:add_log(m,theme["text2"]))
+                    add_log(f"{len(files)}ファイル生成完了（API不使用）",theme["green"])
+                    site_url=data.get("site",{}).get("url","")
+                    if site_url:
+                        generate_sitemap(output_dir,site_url,data.get("pages",[]),data.get("blog",[]))
+                        generate_feed(output_dir,site_url,data)
+                        add_log("sitemap.xml / feed.json 更新",theme["text2"])
+                except FileNotFoundError as ex:
+                    add_log(f"{ex}","#eab308")
+                except Exception as ex:
+                    add_log(f"エラー: {ex}","#ef4444")
+                finally:
+                    is_building=False;build_prog.visible=False;page.update()
+            threading.Thread(target=_run,daemon=True).start()
 
         tab_build=ft.Container(content=ft.Column([
             ft.Container(content=ft.Row([
                 ft.Button(content=ft.Text("⚡ 生成"),bgcolor=theme["accent"],color="white",height=38,on_click=start_build),
                 ft.Button(content=ft.Text("🔄 自動ビルド"),bgcolor=theme["green"],color="white",height=38,on_click=auto_build),
+                ft.Button(content=ft.Text("📋 クイック生成"),bgcolor="#d97706",color="white",height=38,
+                    tooltip="テンプレートからデータのみ再生成（API不使用）",on_click=quick_build),
                 ft.Button(content=ft.Text("👁 プレビュー"),bgcolor=theme["surface"],color=theme["text"],height=38,on_click=preview),
             ],spacing=8),padding=ft.Padding.only(bottom=8)),
             build_prog,
