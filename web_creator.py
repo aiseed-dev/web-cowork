@@ -74,40 +74,24 @@ def main(page: ft.Page):
     def show_start_screen():
         content_area.controls.clear()
 
-        # 新規プロジェクト作成フォーム
-        proj_name = ft.TextField(label="プロジェクト名", hint_text="例: my-cafe-site",
+        # プロジェクトフォルダパス入力
+        proj_path = ft.TextField(label="プロジェクトフォルダ",
+            value=str(PROJECTS_DIR) + "/",
+            hint_text="例: /home/user/my-cafe-site",
             border_color=C("border"), focused_border_color=C("accent"),
             bgcolor=C("surface"), text_style=ft.TextStyle(color=C("text"), size=14),
             label_style=ft.TextStyle(color=C("text2"), size=12), border_radius=8, expand=True)
 
-        open_path = ft.TextField(label="フォルダパス", value=str(PROJECTS_DIR),
-            hint_text="例: /home/user/my-site",
-            border_color=C("border"), focused_border_color=C("accent"),
-            bgcolor=C("surface"), text_style=ft.TextStyle(color=C("text"), size=14),
-            label_style=ft.TextStyle(color=C("text2"), size=12), border_radius=8, expand=True)
-
-        def _open_folder(e):
-            p = open_path.value.strip()
+        def _open_or_create(e):
+            p = proj_path.value.strip()
             if not p: return
             proj_dir = Path(p).expanduser().resolve()
-            if not proj_dir.is_dir():
-                proj_dir.mkdir(parents=True, exist_ok=True)
+            proj_dir.mkdir(parents=True, exist_ok=True)
             if not (proj_dir / "site_data.json").exists():
                 (proj_dir / "output").mkdir(exist_ok=True)
                 d = {"pages": list(DEFAULT_TPL["default_pages"]),
                      "site": {"style": "", "color_theme": "", "extra_request": ""}}
                 save_json(proj_dir / "site_data.json", d)
-            load_project(proj_dir)
-
-        def _create(e):
-            name = proj_name.value.strip().replace(" ", "-").lower()
-            if not name: return
-            proj_dir = PROJECTS_DIR / name
-            proj_dir.mkdir(parents=True, exist_ok=True)
-            (proj_dir / "output").mkdir(exist_ok=True)
-            d = {"pages": list(DEFAULT_TPL["default_pages"]),
-                 "site": {"style": "", "color_theme": "", "extra_request": ""}}
-            save_json(proj_dir / "site_data.json", d)
             load_project(proj_dir)
 
         # 既存プロジェクト
@@ -134,24 +118,16 @@ def main(page: ft.Page):
                 ft.Text("aiseed web creator", size=28, weight=ft.FontWeight.W_700, color=C("text"),
                          text_align=ft.TextAlign.CENTER),
                 ft.Container(height=32),
-                # 新規作成
-                ft.Text("新規プロジェクト", size=14, weight=ft.FontWeight.W_600, color=C("text")),
+                # 新規作成 / 開く
+                ft.Text("新規作成 / フォルダを開く", size=14, weight=ft.FontWeight.W_600, color=C("text")),
+                ft.Container(height=4),
+                ft.Text("フルパスを入力してください。存在しなければ新規作成します。",
+                         size=12, color=C("text2")),
                 ft.Container(height=8),
-                ft.Row([
-                    proj_name,
-                    ft.Button(content=ft.Text("作成"), bgcolor=C("accent"),
-                        color="white", height=44, on_click=_create),
-                ], spacing=8),
-                ft.Container(height=16),
-                # プロジェクトを開く
-                ft.Text("プロジェクトを開く", size=14, weight=ft.FontWeight.W_600, color=C("text")),
+                proj_path,
                 ft.Container(height=8),
-                ft.Row([
-                    open_path,
-                    ft.Button(content=ft.Text("開く"), bgcolor=C("surface"),
-                        color=C("text"), height=44, on_click=_open_folder,
-                        style=ft.ButtonStyle(side=ft.BorderSide(1, C("border")))),
-                ], spacing=8),
+                ft.Button(content=ft.Text("開く / 作成"), bgcolor=C("accent"),
+                    color="white", height=44, on_click=_open_or_create),
                 ft.Container(height=32),
                 # 既存プロジェクト
                 *([ ft.Text("既存プロジェクト", size=14, weight=ft.FontWeight.W_600, color=C("text")),
