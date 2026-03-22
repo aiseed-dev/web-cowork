@@ -556,25 +556,89 @@ QR コードの中身: `https://awa-farm.pages.dev/?ref=qr&p=ninjin`
 
 ## aiseed web creator との連携
 
-### アクセス解析タグの自動挿入
+### hub 機能は全て選択制
 
-ビルド時に `hub_enabled: true` の場合、全 HTML の `</body>` 前に:
+作り手はデプロイタブで hub の各機能を個別にオン/オフできる。
+
+```
+┌─ デプロイタブ ─────────────────────────┐
+│                                         │
+│  aiseed hub 連携                        │
+│                                         │
+│  ☐ hub に掲載する                       │
+│    hub アプリの「発見」に表示される       │
+│                                         │
+│  ☐ アクセス解析を有効にする              │
+│    サイトに解析タグを埋め込み、           │
+│    hub アプリで PV・QR 経由数を確認       │
+│                                         │
+│  ☐ フォローバナーを表示する              │
+│    サイトに「hub でフォロー」バナーを      │
+│    表示し、アプリへ誘導する              │
+│                                         │
+└─────────────────────────────────────────┘
+```
+
+それぞれ独立しているので、好きな組み合わせで使える:
+
+| 掲載 | 解析 | バナー | ユースケース |
+|:---:|:---:|:---:|---|
+| ON | ON | ON | フル活用。hub で見つけてもらい、サイトのアクセスも把握 |
+| OFF | ON | OFF | hub には載せたくないが、自分のアクセス解析だけ欲しい |
+| ON | OFF | OFF | hub に載せるが、解析は不要 |
+| OFF | OFF | OFF | hub を一切使わない（デフォルト） |
+
+### site_data.json の設定
+
+```json
+{
+  "hub": {
+    "maker_id": "awa-farm",
+    "site_token": "st_...",
+    "listing": false,
+    "analytics": false,
+    "follow_banner": false
+  }
+}
+```
+
+| キー | デフォルト | 説明 |
+|---|---|---|
+| `listing` | false | hub アプリの「発見」に掲載する |
+| `analytics` | false | アクセス解析タグ (a.js) を埋め込む |
+| `follow_banner` | false | 「hub でフォロー」バナーを表示する |
+
+### アクセス解析タグの挿入
+
+`analytics: true` の場合、ビルド時に全 HTML の `</body>` 前に:
 
 ```html
 <script src="https://hub.aiseed.jp/a.js" data-site="awa-farm" defer></script>
 ```
 
-設定は site_data.json に追加:
+### フォローバナーの挿入
 
-```json
-{
-  "hub": {
-    "enabled": true,
-    "maker_id": "awa-farm",
-    "site_token": "st_..."
-  }
-}
+`follow_banner: true` の場合、ビルド時に全ページのフッター付近に:
+
+```html
+<div class="aiseed-follow-banner">
+  <p>この作り手をフォローして新着情報を受け取る</p>
+  <a href="https://hub.aiseed.jp/app/follow/awa-farm">aiseed hub でフォロー</a>
+</div>
 ```
+
+リンク先の動作:
+- アプリあり → アプリが開いてフォロー画面（Universal Links / App Links）
+- アプリなし → ストアページへリダイレクト
+
+バナーのデザインはテンプレートに合わせて CSS を調整。
+非表示にしたいページがあれば、ページ単位で `no_follow_banner: true` も可能。
+
+### デプロイ時の同期
+
+`listing: true` の場合、デプロイ完了後に `POST /api/v1/sites/sync` を呼び、
+サイト情報・商品・イベント・ブログを hub に同期。
+hub アプリの「発見」や「フィード」に反映される。
 
 ### QR コード生成
 
@@ -588,13 +652,7 @@ QR コードの中身: `https://awa-farm.pages.dev/?ref=qr&p=ninjin`
 URL: https://awa-farm.pages.dev/?ref=qr&p=ninjin
 ```
 
-**hub のドメインではなく、個別サイトの URL を直接 QR にする。**
-
-### デプロイ時の同期
-
-デプロイ完了後に `POST /api/v1/sites/sync` を呼び、
-サイト情報・商品・イベント・ブログを hub に同期。
-hub アプリの「発見」や「フィード」に反映される。
+QR コードは hub の設定に関係なく常に使える（単なるサイト URL なので）。
 
 ---
 
