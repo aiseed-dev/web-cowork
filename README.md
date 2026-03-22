@@ -1,15 +1,47 @@
-# aiseed web creator
+<p align="center">
+  <img src="assets/aiseed-web-creator.svg" alt="aiseed web creator" width="120">
+</p>
 
-テンプレート + プラグイン駆動型ホームページ生成ツール。
-農園、クライミンググループ、企業サイトなど、あらゆるサイトに1つのアプリで対応。
+<h1 align="center">aiseed web creator</h1>
 
-**必要なもの: Python + Claude Pro/Max のみ。** Node.js 不要。
+<p align="center">
+  <strong>AIが作る、あなたのホームページ。</strong><br>
+  テンプレートを選んでデータを入力するだけ。Claude が複数ページの本格サイトを自律生成します。
+</p>
+
+<p align="center">
+  <a href="#セットアップ">セットアップ</a> •
+  <a href="#使い方">使い方</a> •
+  <a href="#テンプレート">テンプレート</a> •
+  <a href="#プラグイン">プラグイン</a> •
+  <a href="#デプロイ">デプロイ</a> •
+  <a href="#他の方法との比較">比較</a>
+</p>
+
+---
+
+## これは何？
+
+**aiseed web creator** は、Claude（AI）がホームページを丸ごと作ってくれるデスクトップアプリです。
+
+- 農園、企業、コミュニティサイトなど **あらゆるサイトに1つのアプリで対応**
+- HTML/CSS/JS を直接生成するので **WordPress 不要、サーバー代 0 円**（Cloudflare Pages）
+- 生成物はすべて手元のファイル。**ベンダーロックインなし**
+
+**必要なもの:** Python 3.10 以上 + [Claude Pro/Max](https://claude.ai/) のみ。Node.js 不要。
 
 ## セットアップ
 
 ```bash
+git clone https://github.com/aiseed-lab/web-creator.git
+cd web-creator
 pip install -r requirements.txt
-claude login   # 初回のみ
+```
+
+初回のみ Claude にログイン:
+
+```bash
+claude login
 ```
 
 ## 使い方
@@ -18,115 +50,107 @@ claude login   # 初回のみ
 python web_creator.py
 ```
 
-1. テンプレートを選択（🌿 自然農法 / 🏢 企業 / 🧗 クライミング / ...）
-2. プロジェクト名を入力
-3. **データタブ** でフォーム入力 + プラグインのデータセクション
-4. **ビルドタブ** で生成ボタン → Claude が複数ページサイトを自律生成
-5. **デプロイタブ** で Cloudflare Pages / SSH / FTP にワンクリック公開
+3ステップでサイト完成:
 
-## アーキテクチャ
-
-```
-web-creator/
-├── web_creator.py            # メインアプリ（Flet GUI + Agent連携）
-├── templates/                # テンプレートJSON
-│   ├── natural-farm.json     # 🌿 自然農法の農家
-│   ├── corporate.json        # 🏢 企業ホームページ
-│   ├── mirai-climbing.json   # 🧗 クライミンググループ
-│   └── (your-template.json)  # 自由に追加可能
-├── plugins/                  # プラグイン（機能拡張）
-│   ├── photo-gallery/        # 📸 フォトギャラリー
-│   │   ├── plugin.json
-│   │   └── src/              # Claudeが参考にするリファレンスコード
-│   └── blog/                 # 📝 ブログ
-│       ├── plugin.json
-│       └── src/
-├── projects/                 # プロジェクトデータ（自動生成）
-│   └── my-farm/
-│       ├── site_data.json
-│       ├── config.json       # デプロイ設定（.gitignore対象）
-│       └── output/           # 生成された HTML/CSS/JS
-└── requirements.txt
-```
+1. **テンプレートを選択** — 🌿 自然農法 / 🏢 企業 / 🧗 クライミング など
+2. **データタブでフォーム入力** — サイト名、紹介文、写真などを入力。プラグインのデータセクションも自動表示
+3. **ビルドタブで生成** — Claude が複数ページサイトを自律生成
+4. **デプロイタブで公開** — Cloudflare Pages / SSH / FTP にワンクリック
 
 ## テンプレート
 
-テンプレートJSON 1ファイルが以下を定義:
-
-- **テーマカラー** — UIの配色がテンプレートに合わせて変化
-- **データセクション** — フォームフィールドが自動生成（テキスト/ドロップダウン/チェックボックス/日付/マークダウン/画像）
-- **システムプロンプト** — Claude へのドメイン特化指示（デザイン方針、トーン）
-- **デフォルトページ構成** — 自由にカスタマイズ可能
+テンプレート JSON 1ファイルが、UIの配色・フォーム項目・Claude への指示・ページ構成をすべて定義します。
 
 ### 収録テンプレート
 
 | テンプレート | 用途 |
-|-------------|------|
+|---|---|
 | 🌿 自然農法の農家 | 有機農業・自然栽培の農園サイト |
-| 🏢 企業ホームページ | 会社概要・採用・IR等の企業サイト |
+| 🏢 企業ホームページ | 会社概要・採用・IR 等の企業サイト |
 | 🧗 Mirai Climbing | クライミングコミュニティのサイト |
 
 ### 自分のテンプレートを作る
 
-`templates/` に JSON ファイルを追加するだけ。アプリを再起動すれば選択画面に表示されます。
-詳細は [docs/template-spec.md](docs/template-spec.md) を参照。
+`templates/` に JSON ファイルを追加してアプリを再起動するだけ。詳細は [docs/template-spec.md](docs/template-spec.md) を参照。
 
 ## プラグイン
 
-テンプレートに依存しない共通機能を「プラグイン」として提供します。
-プラグインは `plugins/` に配置するだけで、全テンプレートで利用可能です。
+テンプレートに依存しない機能を「プラグイン」として提供します。`plugins/` に配置するだけで全テンプレートで利用可能。
 
 | プラグイン | 機能 |
-|-----------|------|
-| 📸 フォトギャラリー | タグフィルタ、ライトボックス、コレクション、digiKam 一括インポート |
+|---|---|
+| 📸 フォトギャラリー | タグフィルタ、ライトボックス、コレクション管理、digiKam 一括インポート |
 | 📝 ブログ | 記事管理、カテゴリ・タグフィルタ、WordPress XML インポート |
+| ✉️ お問い合わせフォーム | サーバーレス送信（Cloudflare R2 保存）、Claude で確認・返信 |
+| 📅 イベントカレンダー | 月間カレンダー＋リスト表示、Google Calendar 連携、iCal エクスポート |
+| 📊 管理ダッシュボード | 問い合わせ管理・アクセス解析をアプリ内で確認 |
 
-プラグインの `data_sections` はデータタブに自動追加されます。
-詳細は [docs/plugin-spec.md](docs/plugin-spec.md) を参照。
+プラグインの `data_sections` はデータタブに自動追加されます。詳細は [docs/plugin-spec.md](docs/plugin-spec.md) を参照。
 
 ## digiKam 連携
 
 [digiKam](https://www.digikam.org/) で管理している写真をサイトに活用できます。
 
-- **画像フィールド** — digiKam ブラウザから写真を選択（WebP自動変換）
+- **画像フィールド** — digiKam ブラウザから写真を選択（WebP 自動変換）
 - **一括インポート** — タグ・タイトル・説明のメタデータごと一括登録
 - **タグフィルタ** — digiKam のタグでギャラリーをフィルタリング
 
 ## デプロイ
 
-3つのデプロイ方式に対応:
-
 | 方式 | 説明 |
-|------|------|
-| **Cloudflare Pages** | 無料CDN、カスタムドメイン対応 |
-| **SSH (rsync)** | 自前サーバー、さくらVPS等 |
+|---|---|
+| **Cloudflare Pages** | 無料 CDN、カスタムドメイン対応 |
+| **SSH (rsync)** | 自前サーバー、さくら VPS 等 |
 | **FTP** | レンタルサーバー（ロリポップ、エックスサーバー等） |
 
-## WordPressテーマ参照
+## WordPress テーマ参照
 
-WordPress.org のプロ品質テーマを、デザインの参考として使えます。
-**WordPress自体は一切使いません。** テーマのスクリーンショットと説明をClaudeに渡し、
-そのデザインの方向性を参考にした pure HTML/CSS を生成します。
+WordPress.org のプロ品質テーマを、デザインの参考として活用できます。WordPress 自体は一切使いません。テーマのスクリーンショットと説明を Claude に渡し、そのデザインの方向性を参考にした pure HTML/CSS を生成します。
 
 ## SEO
 
 データタブの SEO セクションで以下を設定可能:
 
 - Google Analytics / Google Tag Manager
-- meta description / keywords / OGP画像 / favicon
+- meta description / keywords / OGP 画像 / favicon
 - 構造化データ（LocalBusiness, Organization 等）
 - noindex ページ指定
 
 ## 他の方法との比較
 
-| 方法 | 初期費用 | 月額ランニング | データ所有権 | 機能拡張 | やめた時 |
-|------|---------|--------------|------------|---------|---------|
-| Web制作会社に依頼 | 30〜100万円 | 保守費5,000〜2万円/月 | 契約次第 | 追加開発で都度見積（数万〜数十万円） | 引き渡し交渉が必要 |
-| SaaS型ビルダー | 0円 | 1,000〜5,000円/月 | プラットフォーム依存 | プラットフォームの用意した範囲内 | サイト消滅 |
-| ドメイン業者のAIパック | 0円 | 1,000〜3,000円/月 | プラットフォーム依存 | ほぼ不可 | サイト消滅 |
-| WordPress + レンタルサーバー | 0〜数万円 | 500〜1,500円/月 | あり（運用知識が必要） | プラグインで可能（相性問題・脆弱性リスクあり） | サーバー移行可能 |
-| **aiseed + Cloudflare Pages** | **0円** | **0円** | **完全所有（HTML一式が手元）** | **プラグインで自由に拡張（ブログ、ギャラリー、イベントカレンダー等）** | **どこにでも引っ越し可能** |
+| 方法 | 初期費用 | 月額 | データ所有権 | 機能拡張 | やめた時 |
+|---|---|---|---|---|---|
+| Web 制作会社に依頼 | 30〜100万円 | 保守費 5,000〜2万円 | 契約次第 | 都度見積で数万〜数十万円 | 引き渡し交渉が必要 |
+| SaaS 型ビルダー | 0円 | 1,000〜5,000円 | プラットフォーム依存 | プラットフォームの範囲内 | サイト消滅 |
+| ドメイン業者の AI パック | 0円 | 1,000〜3,000円 | プラットフォーム依存 | ほぼ不可 | サイト消滅 |
+| WordPress + レンタルサーバー | 0〜数万円 | 500〜1,500円 | あり（運用知識が必要） | プラグインで可能（相性・脆弱性リスクあり） | サーバー移行可能 |
+| **aiseed + Cloudflare Pages** | **0円** | **0円** | **完全所有（HTML一式が手元）** | **プラグインで自由に拡張** | **どこにでも引っ越し可能** |
 
-※ aiseed の利用には Claude Pro/Max の契約（月額$20/$100）が必要ですが、Web サイトの構築だけでなく、サイトの文章作成・日常の業務・調べもの・相談など幅広く活用できるため、ホームページ専用のコストとは性質が異なります。
+> **Note:** aiseed の利用には [Claude Pro/Max](https://claude.ai/)（月額 $20/$100）が必要です。ただし Web サイト構築だけでなく、文章作成・業務・調べもの・相談など幅広く活用できるため、ホームページ専用のコストとは性質が異なります。
 
-従来、イベントカレンダーや予約フォームなどのバックエンド連携機能を Web 制作会社に依頼すると、追加開発費だけで数十万円〜百万円規模になることも珍しくありません。aiseed ではプラグインとして JSON + 参照コードを用意するだけで、Claude が既存サイトに統合します。
+## アーキテクチャ
+
+```
+web-creator/
+├── web_creator.py            # メインアプリ（Flet GUI + Agent 連携）
+├── templates/                # テンプレート JSON
+│   ├── natural-farm.json     # 🌿 自然農法の農家
+│   ├── corporate.json        # 🏢 企業ホームページ
+│   └── mirai-climbing.json   # 🧗 クライミンググループ
+├── plugins/                  # プラグイン（機能拡張）
+│   ├── photo-gallery/        # 📸 フォトギャラリー
+│   ├── blog/                 # 📝 ブログ
+│   ├── contact-form/         # ✉️ お問い合わせフォーム
+│   ├── event-calendar/       # 📅 イベントカレンダー
+│   └── admin-dashboard/      # 📊 管理ダッシュボード
+├── projects/                 # プロジェクトデータ（自動生成）
+│   └── my-farm/
+│       ├── site_data.json
+│       ├── config.json       # デプロイ設定（.gitignore 対象）
+│       └── output/           # 生成された HTML/CSS/JS
+└── requirements.txt
+```
+
+## ライセンス
+
+[AGPL-3.0](LICENSE)

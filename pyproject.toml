@@ -3,7 +3,7 @@ name = "aiseed-web-creator"
 version = "0.1.0"
 description = "テンプレート駆動型ホームページ生成ツール — Claude が複数ページサイトを自律生成"
 readme = "README.md"
-license = {text = "MIT"}
+license = {text = "AGPL-3.0"}
 requires-python = ">=3.10"
 dependencies = [
     "claude-agent-sdk>=0.1.0",
