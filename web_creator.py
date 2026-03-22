@@ -133,8 +133,7 @@ def main(page: ft.Page):
                     bgcolor=C("surface"), height=44,
                     style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=8),
                                          side=ft.BorderSide(1, C("border"))),
-                    on_click=lambda e: open_project_picker.get_directory_path(
-                        dialog_title="プロジェクトフォルダを選択"),
+                    on_click=_open_project_folder,
                 ),
                 ft.Container(height=32),
                 # 既存プロジェクト
@@ -1634,18 +1633,19 @@ def main(page: ft.Page):
         page.update()
 
     # ── FilePicker for "Open Project" ──
-    def _on_open_project_result(e):
-        if not e.path: return
-        proj_dir = Path(e.path)
+    open_project_picker = ft.FilePicker()
+    page.overlay.append(open_project_picker)
+
+    async def _open_project_folder(e):
+        result = await open_project_picker.get_directory_path(dialog_title="プロジェクトフォルダを選択")
+        if not result: return
+        proj_dir = Path(result)
         if not (proj_dir / "site_data.json").exists():
             (proj_dir / "output").mkdir(exist_ok=True)
             d = {"pages": list(DEFAULT_TPL["default_pages"]),
                  "site": {"style": "", "color_theme": "", "extra_request": ""}}
             save_json(proj_dir / "site_data.json", d)
         load_project(proj_dir)
-
-    open_project_picker = ft.FilePicker(on_result=_on_open_project_result)
-    page.overlay.append(open_project_picker)
 
     # ── Start ──
     page.add(content_area)
