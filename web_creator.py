@@ -107,7 +107,7 @@ def main(page: ft.Page):
         """プロジェクト保存先の表示・変更ウィジェットを返す"""
         dir_label = ft.Text(str(PROJECTS_DIR), size=12, color=C("text2"), selectable=True)
 
-        def _on_dir_picked(e: ft.FilePickerResultEvent):
+        def _on_dir_picked(e):
             if e.path:
                 _change_projects_dir(e.path)
                 dir_label.value = str(PROJECTS_DIR)
@@ -148,7 +148,7 @@ def main(page: ft.Page):
         new_parent_dir = {"ref": PROJECTS_DIR}
 
         # FilePicker: 新規プロジェクトの親フォルダ選択
-        def _on_new_parent_picked(e: ft.FilePickerResultEvent):
+        def _on_new_parent_picked(e):
             if e.path:
                 new_parent_dir["ref"] = Path(e.path)
                 new_parent_label.value = str(e.path)
@@ -173,7 +173,7 @@ def main(page: ft.Page):
             load_project(proj_dir)
 
         # ── 既存プロジェクトを開く (FilePicker) ──
-        def _on_open_picked(e: ft.FilePickerResultEvent):
+        def _on_open_picked(e):
             if e.path:
                 proj_dir = Path(e.path)
                 if proj_dir.is_dir():
@@ -1698,7 +1698,7 @@ def main(page: ft.Page):
         path_label = ft.Text(default_path, size=13, color=C("text"), selectable=True)
         wizard_dir = {"ref": default_path}
 
-        def _on_wizard_picked(e: ft.FilePickerResultEvent):
+        def _on_wizard_picked(e):
             if e.path:
                 wizard_dir["ref"] = e.path
                 path_label.value = e.path
