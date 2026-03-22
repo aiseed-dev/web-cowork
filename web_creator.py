@@ -885,7 +885,8 @@ async def main(page: ft.Page):
             if not pages:
                 pages=[{"filename":"index.html","title":"トップページ","description":"メインページ"}]
             pl=", ".join(f"_templates/{p.get('filename','index.html')}.j2" for p in pages)
-            return f"Jinja2テンプレートを生成。\n1.get_site_dataでデータ構造を確認\n2._templates/base.j2→Write（共通レイアウト）\n3.css/style.css→Write（静的CSSの場合）またはcss/style.css.j2\n4.以下をWrite: {pl}\n5.log_action\nデータが空欄の項目はプレースホルダーテキストで補完してください。\n生成後テンプレート構成を報告。"
+            md_files=", ".join(f"content/{p.get('filename','index.html').replace('.html','.md')}" for p in pages)
+            return f"Jinja2テンプレートとサンプルMarkdownを生成。\n1.get_site_dataでデータ構造を確認\n2._templates/base.j2→Write（共通レイアウト）\n3.css/style.css→Write（静的CSSの場合）またはcss/style.css.j2\n4.以下をWrite: {pl}\n5.content/にサンプルMarkdown生成: {md_files}\n6.log_action\nデータが空欄の項目はプレースホルダーテキストで補完してください。\n生成後テンプレート構成とcontent/構成を報告。"
 
         # ── Claude 直接生成 ──
         def start_build(e):

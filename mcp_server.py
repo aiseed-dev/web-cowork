@@ -2,6 +2,7 @@
 
 import json
 from datetime import datetime
+from pathlib import Path
 
 from image_utils import load_json, save_json
 
@@ -125,36 +126,77 @@ pure HTML/CSS/JS でオリジナルのサイトを生成してください。テ
 
 日本語で応答してください。"""
 
+    proj_dir = str(Path(output_dir).parent)
     if mode == "jinja2":
         # ── 静的ジェネレータモード: Jinja2 テンプレートを生成 ──
         return common + f"""
 
 ## 出力モード: 静的ジェネレータ（Jinja2 テンプレート）
 HTMLファイルではなく、Jinja2テンプレート (.j2) を生成してください。
-生成後、システムが site_data.json で描画して HTML を出力します。
+生成後、システムが site_data.json + content/*.md で描画して HTML を出力します。
 
-### 出力先
+### テンプレート出力先
 {output_dir}/_templates/ 以下にテンプレートを配置:
   - _templates/base.j2            … 共通レイアウト（header/nav/footer）
   - _templates/css/style.css.j2   … スタイルシート（動的データを含む場合）
 {("".join(f"  - _templates/{p.get('filename','index.html')}.j2\n" for p in pages))}
 CSS が site_data に依存しない場合は {output_dir}/css/style.css に直接出力してください。
 
+### コンテンツディレクトリ（content/）
+{proj_dir}/content/ にサンプルの Markdown ファイルも生成してください。
+Markdown は front matter + 本文の形式:
+```
+---
+title: ページタイトル
+template: index.html.j2
+---
+本文（Markdown）
+```
+
+コレクション用:
+```
+---
+title: 記事タイトル
+slug: my-post
+date: 2024-01-01
+---
+記事本文
+```
+
+ディレクトリ構成:
+  - content/index.md, content/about.md …（各ページ）
+  - content/blog/2024-01-hello.md …（コレクション）
+
 ### テンプレート変数
   - `site` — site_data.site（url, style, color_theme 等）
   - `data` — site_data 全体（data.basic, data.contact, data.items 等）
   - `pages` — ページ構成リスト
+  - `content` — Markdown 本文の HTML 変換結果（該当ページの .md があれば）
+  - `page` — 該当 .md の front matter（title 等）
   - `item` — コレクション個別テンプレートでの現在の項目
 
 ### コレクションテンプレート
 ブログ記事・イベント等、1テンプレートから複数ページを生成する場合:
   - ファイル名: _templates/blog/_post.html.j2
-  - `item` 変数に各記事データが渡される（item.slug, item.title 等）
+  - `item` 変数に各記事データ + `content` に Markdown 本文 HTML
+
+### テンプレートでの Markdown 本文の使い方
+```jinja2
+{{% block content %}}
+  {{% if content %}}
+    {{{{ content | safe }}}}
+  {{% else %}}
+    {{{{ data.basic.description }}}}
+  {{% endif %}}
+{{% endblock %}}
+```
+content が空なら site_data からフォールバックする設計にしてください。
 
 ### ルール
 1. base.j2 に {{% block content %}}{{% endblock %}} を定義し、各ページは {{% extends "base.j2" %}} を使う
-2. site_data から来る動的データのみ {{{{ }}}} で参照。静的な装飾テキストはハードコード
+2. site_data から来る動的データは {{{{ }}}} で参照。静的な装飾テキストはハードコード
 3. get_site_data でデータ構造を確認してからテンプレートを設計する
+4. content/ のサンプル .md は site_data の内容を反映した実用的なもので生成する
 """
     else:
         # ── Claude 直接生成モード: HTML を直接書く（従来通り） ──

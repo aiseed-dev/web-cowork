@@ -64,9 +64,42 @@ python web_creator.py
 | 方式 | 仕組み | 特徴 |
 |---|---|---|
 | **Claude 直接生成** | Claude が HTML/CSS/JS を直接書く | 自由度が高い。デザインの細かい調整やチャットでの修正が可能 |
-| **静的ジェネレータ** | Claude が Jinja2 テンプレートを作成 → 以降は Jinja2 + site_data.json で生成 | データ更新時は API 不要で即座に再生成 |
+| **静的ジェネレータ** | Claude が Jinja2 テンプレートを作成 → 以降は Jinja2 + site_data.json + content/*.md で生成 | データ更新時は API 不要で即座に再生成 |
 
 どちらも同じテンプレート・プラグイン・デプロイ機能を利用できます。
+
+#### 静的ジェネレータのコンテンツソース
+
+静的ジェネレータは 2 つのデータソースを組み合わせます:
+
+- **site_data.json** — GUI フォームで入力した構造化データ（サイト名、連絡先、画像パス等）
+- **content/*.md** — Markdown ファイル。任意のエディタや AI で作成可能
+
+```
+projects/my-site/
+  site_data.json
+  content/              ← Markdown コンテンツ
+    index.md
+    about.md
+    blog/
+      2024-01-hello.md
+  output/
+    _templates/         ← Jinja2 テンプレート（Claude が生成）
+    index.html          ← 生成結果
+    about.html
+    blog/hello.html
+```
+
+Markdown ファイルは front matter でメタデータを指定:
+
+```markdown
+---
+title: 自己紹介
+slug: about
+---
+
+ここに本文を書きます。**太字**や[リンク](https://example.com)も使えます。
+```
 
 ## 画像管理 — digiKam
 
