@@ -26,6 +26,7 @@ from generators import generate_sitemap, generate_feed, sync_to_hub, generate_qr
 from cloudflare_r2 import upload_images_to_r2
 from wordpress_import import import_wordpress_xml
 from mcp_server import create_tools, build_system_prompt
+from static_generator import render_site
 from admin_dashboard import build_admin_tab
 
 
@@ -820,7 +821,7 @@ async def main(page: ft.Page):
             on_submit=lambda e:send_msg(e))
         build_prog=ft.ProgressBar(visible=False,color=theme["accent"],bgcolor=theme["border"])
 
-        def _agent(prompt,initial=False):
+        def _agent(prompt,initial=False,mode="direct"):
             nonlocal is_building
             async def _run():
                 nonlocal is_building
@@ -836,7 +837,7 @@ async def main(page: ft.Page):
                     sys_prompt=build_system_prompt(str(output_dir.resolve()),data.get("pages",[]),
                         _ctx, data.get("wp_theme_ref"),
                         site_url=data.get("site",{}).get("url",""),
-                        seo_data=data.get("seo",{}))
+                        seo_data=data.get("seo",{}),mode=mode)
                     opts=ClaudeAgentOptions(system_prompt=sys_prompt,
                         allowed_tools=["Read","Write","Edit","Bash",
                             "mcp__aiseed__get_site_data","mcp__aiseed__get_deploy_config",
@@ -873,19 +874,70 @@ async def main(page: ft.Page):
                 finally: is_building=False; build_prog.visible=False; page.update()
             asyncio.run(_run())
 
-        def _build_prompt():
+        def _build_prompt_direct():
             pages=data.get("pages",[])
             if not pages:
                 pages=[{"filename":"index.html","title":"トップページ","description":"メインページ"}]
             pl=", ".join(f"{p.get('filename','index.html')}({p.get('title','無題')})" for p in pages)
             return f"サイトを複数ページで作成。\n1.get_site_dataでデータ取得（pages配列あり）\n2.css/style.css→Write\n3.以下をWrite: {pl}\n4.全ページ共通ナビ\n5.log_action\nデータが空欄の項目はプレースホルダーテキストで補完してください。\n生成後ページ構成を報告。"
+        def _build_prompt_jinja2():
+            pages=data.get("pages",[])
+            if not pages:
+                pages=[{"filename":"index.html","title":"トップページ","description":"メインページ"}]
+            pl=", ".join(f"_templates/{p.get('filename','index.html')}.j2" for p in pages)
+            md_files=", ".join(f"content/{p.get('filename','index.html').replace('.html','.md')}" for p in pages)
+            return f"Jinja2テンプレートとサンプルMarkdownを生成。\n1.get_site_dataでデータ構造を確認\n2._templates/base.j2→Write（共通レイアウト）\n3.css/style.css→Write（静的CSSの場合）またはcss/style.css.j2\n4.以下をWrite: {pl}\n5.content/にサンプルMarkdown生成: {md_files}\n6.log_action\nデータが空欄の項目はプレースホルダーテキストで補完してください。\n生成後テンプレート構成とcontent/構成を報告。"
 
+        # ── Claude 直接生成 ──
         def start_build(e):
             nonlocal is_building
             if is_building: return
             is_building=True;build_prog.visible=True;page.update();save_data()
-            add_log("▶ サイト生成開始...",theme["accent"])
-            threading.Thread(target=_agent,args=(_build_prompt(),True),daemon=True).start()
+            add_log("▶ サイト生成開始（Claude 直接生成）...",theme["accent"])
+            threading.Thread(target=_agent,args=(_build_prompt_direct(),True,"direct"),daemon=True).start()
+        def auto_build(e):
+            nonlocal is_building
+            if is_building: return
+            is_building=True;build_prog.visible=True;page.update();save_data()
+            add_log("▶ 自動ビルド開始（Claude 直接生成）...",theme["accent"])
+            p=_build_prompt_direct()+"\n\nさらに:Readで全ページ品質チェック（リンク整合性、データ反映）。問題あればEdit。"
+            threading.Thread(target=_agent,args=(p,True,"direct"),daemon=True).start()
+
+        # ── 静的ジェネレータ ──
+        def ssg_create_templates(e):
+            nonlocal is_building
+            if is_building: return
+            is_building=True;build_prog.visible=True;page.update();save_data()
+            add_log("▶ テンプレート生成開始（静的ジェネレータ）...",theme["accent"])
+            threading.Thread(target=_agent,args=(_build_prompt_jinja2(),True,"jinja2"),daemon=True).start()
+        def ssg_render(e):
+            nonlocal is_building
+            if is_building: return
+            save_data()
+            templates_dir=output_dir/"_templates"
+            if not templates_dir.exists() or not list(templates_dir.rglob("*.j2")):
+                add_log("テンプレート未生成。先に「テンプレート生成」を実行してください","#eab308");return
+            is_building=True;build_prog.visible=True;page.update()
+            add_log("▶ サイト生成開始（静的ジェネレータ）...","#d97706")
+            def _run():
+                nonlocal is_building
+                try:
+                    files=render_site(proj_dir,log_fn=lambda m:add_log(m,theme["text2"]))
+                    add_log(f"{len(files)}ファイル生成完了",theme["green"])
+                    site_url=data.get("site",{}).get("url","")
+                    if site_url:
+                        generate_sitemap(output_dir,site_url,data.get("pages",[]),data.get("blog",[]))
+                        generate_feed(output_dir,site_url,data)
+                        add_log("sitemap.xml / feed.json 更新",theme["text2"])
+                except FileNotFoundError as ex:
+                    add_log(f"{ex}","#eab308")
+                except Exception as ex:
+                    add_log(f"エラー: {ex}","#ef4444")
+                finally:
+                    is_building=False;build_prog.visible=False;page.update()
+            threading.Thread(target=_run,daemon=True).start()
+
+        # ── 共通 ──
         def send_msg(e):
             nonlocal is_building
             msg=chat_input.value.strip()
@@ -901,19 +953,36 @@ async def main(page: ft.Page):
                 try: s=http.server.HTTPServer(("",port),h); add_log(f"🌐 http://localhost:{port}",theme["green"]); webbrowser.open(f"http://localhost:{port}"); s.serve_forever()
                 except OSError: webbrowser.open(f"http://localhost:{port}"); add_log(f"🌐 http://localhost:{port}",theme["green"])
             threading.Thread(target=_s,daemon=True).start()
-        def auto_build(e):
-            nonlocal is_building
-            if is_building: return
-            is_building=True;build_prog.visible=True;page.update();save_data()
-            add_log("▶ 自動ビルド開始...",theme["accent"])
-            p=_build_prompt()+"\n\nさらに:Readで全ページ品質チェック（リンク整合性、データ反映）。問題あればEdit。"
-            threading.Thread(target=_agent,args=(p,True),daemon=True).start()
+
+        # ── ビルドタブ UI ──
+        direct_row = ft.Row([
+            ft.Button(content=ft.Text("⚡ 生成"),bgcolor=theme["accent"],color="white",height=38,on_click=start_build),
+            ft.Button(content=ft.Text("🔄 自動ビルド"),bgcolor=theme["green"],color="white",height=38,on_click=auto_build),
+        ],spacing=8)
+        ssg_row = ft.Row([
+            ft.Button(content=ft.Text("⚡ テンプレート生成"),bgcolor=theme["accent"],color="white",height=38,on_click=ssg_create_templates),
+            ft.Button(content=ft.Text("📋 サイト生成"),bgcolor="#d97706",color="white",height=38,
+                tooltip="Jinja2テンプレートからサイトを生成（API不使用）",on_click=ssg_render),
+        ],spacing=8)
+        def _on_mode_change(e):
+            is_ssg = e.control.value == "ssg"
+            direct_row.visible = not is_ssg
+            ssg_row.visible = is_ssg
+            page.update()
+        build_mode = ft.RadioGroup(
+            value="direct",on_change=_on_mode_change,
+            content=ft.Row([
+                ft.Radio(value="direct",label="Claude 直接生成"),
+                ft.Radio(value="ssg",label="静的ジェネレータ"),
+            ],spacing=16))
+        ssg_row.visible = False
 
         tab_build=ft.Container(content=ft.Column([
-            ft.Container(content=ft.Row([
-                ft.Button(content=ft.Text("⚡ 生成"),bgcolor=theme["accent"],color="white",height=38,on_click=start_build),
-                ft.Button(content=ft.Text("🔄 自動ビルド"),bgcolor=theme["green"],color="white",height=38,on_click=auto_build),
-                ft.Button(content=ft.Text("👁 プレビュー"),bgcolor=theme["surface"],color=theme["text"],height=38,on_click=preview),
+            ft.Container(content=ft.Column([
+                build_mode,
+                direct_row,
+                ssg_row,
+                ft.Row([ft.Button(content=ft.Text("👁 プレビュー"),bgcolor=theme["surface"],color=theme["text"],height=38,on_click=preview)]),
             ],spacing=8),padding=ft.Padding.only(bottom=8)),
             build_prog,
             ft.Container(content=log_list,bgcolor=theme["surface"],border_radius=8,

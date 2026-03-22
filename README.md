@@ -57,6 +57,50 @@ python web_creator.py
 3. **ビルドタブで生成** — Claude が複数ページサイトを自律生成
 4. **デプロイタブで公開** — Cloudflare Pages / SSH / FTP にワンクリック
 
+### 2つのビルド方式
+
+ビルドタブで方式を選べます。
+
+| 方式 | 仕組み | 特徴 |
+|---|---|---|
+| **Claude 直接生成** | Claude が HTML/CSS/JS を直接書く | 自由度が高い。デザインの細かい調整やチャットでの修正が可能 |
+| **静的ジェネレータ** | Claude が Jinja2 テンプレートを作成 → 以降は Jinja2 + site_data.json + content/*.md で生成 | データ更新時は API 不要で即座に再生成 |
+
+どちらも同じテンプレート・プラグイン・デプロイ機能を利用できます。
+
+#### 静的ジェネレータのコンテンツソース
+
+静的ジェネレータは 2 つのデータソースを組み合わせます:
+
+- **site_data.json** — GUI フォームで入力した構造化データ（サイト名、連絡先、画像パス等）
+- **content/*.md** — Markdown ファイル。任意のエディタや AI で作成可能
+
+```
+projects/my-site/
+  site_data.json
+  content/              ← Markdown コンテンツ
+    index.md
+    about.md
+    blog/
+      2024-01-hello.md
+  output/
+    _templates/         ← Jinja2 テンプレート（Claude が生成）
+    index.html          ← 生成結果
+    about.html
+    blog/hello.html
+```
+
+Markdown ファイルは front matter でメタデータを指定:
+
+```markdown
+---
+title: 自己紹介
+slug: about
+---
+
+ここに本文を書きます。**太字**や[リンク](https://example.com)も使えます。
+```
+
 ## 画像管理 — digiKam
 
 サイトで使う画像の管理には [digiKam](https://www.digikam.org/) を使用します。
@@ -85,8 +129,6 @@ brew install --cask digikam
 
 #### MySQL / MariaDB
 
-WordPress と同じ MySQL サーバーを共有できます。大規模なコレクションや複数マシンからのアクセスに適しています。
-
 ```bash
 # mysqlclient のインストール（必須）
 pip install mysqlclient
@@ -95,6 +137,8 @@ pip install mysqlclient
 # 設定 → データベース → 種類を「MySQL サーバー」に変更
 # 参考: https://docs.digikam.org/en/setup_application/database_settings.html
 ```
+
+aiseed web creator の設定ダイアログで「MySQL / MariaDB」を選択し、接続情報（ホスト・ポート・ユーザー・パスワード・データベース名）を入力してください。
 
 > Flatpak・Snap 版の digiKam でも、MySQL バックエンドならネットワーク経由で接続するため **問題なく動作します。**
 
@@ -163,7 +207,7 @@ WordPress.org のプロ品質テーマを、デザインの参考として活用
 | SaaS 型ビルダー | 0円 | 1,000〜5,000円 | プラットフォーム依存 | プラットフォームの範囲内 | サイト消滅 |
 | ドメイン業者の AI パック | 0円 | 1,000〜3,000円 | プラットフォーム依存 | ほぼ不可 | サイト消滅 |
 | WordPress + レンタルサーバー | 0〜数万円 | 500〜1,500円 | あり（運用知識が必要） | プラグインで可能（相性・脆弱性リスクあり） | サーバー移行可能 |
-| **aiseed + Cloudflare Pages** | **0円** | **0円** | **完全所有（HTML一式が手元）** | **プラグインで自由に拡張** | **どこにでも引っ越し可能** |
+| **aiseed + Cloudflare Pages** | **0円** | **0円** | **完全所有（HTML一式が手元）** | **プラグインで自由に拡張** | **—** |
 
 > **Note:** aiseed の利用には [Claude Pro/Max](https://claude.ai/)（月額 $20/$100）が必要です。ただし Web サイト構築だけでなく、文章作成・業務・調べもの・相談など幅広く活用できるため、ホームページ専用のコストとは性質が異なります。
 
@@ -172,6 +216,7 @@ WordPress.org のプロ品質テーマを、デザインの参考として活用
 ```
 web-creator/
 ├── web_creator.py            # メインアプリ（Flet GUI + Agent 連携）
+├── static_generator.py       # Jinja2 静的サイトジェネレーター
 ├── templates/                # テンプレート JSON
 │   ├── natural-farm.json     # 🌿 自然農法の農家
 │   ├── corporate.json        # 🏢 企業ホームページ
@@ -187,6 +232,7 @@ web-creator/
 │       ├── site_data.json
 │       ├── config.json       # デプロイ設定（.gitignore 対象）
 │       └── output/           # 生成された HTML/CSS/JS
+│           └── _templates/   # Jinja2 テンプレート（Claude が生成）
 └── requirements.txt
 ```
 
