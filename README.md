@@ -59,7 +59,15 @@ python web_creator.py
 
 ## 画像管理 — digiKam
 
-サイトで使う画像の管理には [digiKam](https://www.digikam.org/) を使用します。aiseed は digiKam の SQLite データベースを直接読み取るため、**ネイティブパッケージでのインストールが必要です。**
+サイトで使う画像の管理には [digiKam](https://www.digikam.org/) を使用します。
+
+### データベースバックエンド
+
+digiKam は **SQLite**（デフォルト）と **MySQL/MariaDB** の両方に対応しています。設定ダイアログでバックエンドを切り替えられます。
+
+#### SQLite（デフォルト）
+
+aiseed は digiKam の SQLite データベースを直接読み取ります。**ネイティブパッケージでのインストールが必要です。**
 
 ```bash
 # Ubuntu / Debian
@@ -73,7 +81,22 @@ brew install --cask digikam
 # https://www.digikam.org/download/
 ```
 
-> **Flatpak・Snap 版は使用できません。** サンドボックスにより、aiseed から digiKam のデータベースにアクセスできないためです。
+> **Flatpak・Snap 版は SQLite モードでは使用できません。** サンドボックスにより DB ファイルにアクセスできないためです。
+
+#### MySQL / MariaDB
+
+WordPress と同じ MySQL サーバーを共有できます。大規模なコレクションや複数マシンからのアクセスに適しています。
+
+```bash
+# mysqlclient のインストール（必須）
+pip install mysqlclient
+
+# digiKam 側の設定:
+# 設定 → データベース → 種類を「MySQL サーバー」に変更
+# 参考: https://docs.digikam.org/en/setup_application/database_settings.html
+```
+
+> Flatpak・Snap 版の digiKam でも、MySQL バックエンドならネットワーク経由で接続するため **問題なく動作します。**
 
 - **画像フィールド** — digiKam ブラウザから写真を選択（WebP 自動変換）
 - **一括インポート** — タグ・タイトル・説明のメタデータごと一括登録
