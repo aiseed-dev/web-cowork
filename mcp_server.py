@@ -32,7 +32,7 @@ def create_tools(project_dir):
                                   tools=[get_site_data, get_deploy_config, save_deploy_config, log_action])
 
 
-def build_system_prompt(output_dir, pages, context, wp_theme_ref=None, blog_posts=None, site_url="", seo_data=None):
+def build_system_prompt(output_dir, pages, context, wp_theme_ref=None, blog_posts=None, site_url="", seo_data=None, mode="direct"):
     if not pages:
         pages = [{"filename": "index.html", "title": "トップページ", "description": "メインページ"}]
     page_list = "".join(f"  - {p.get('filename','index.html'):20s} … {p.get('title','無題')}（{p.get('description','')}）\n" for p in pages)
@@ -93,48 +93,14 @@ WordPressは使いません。pure HTML/CSS/JS で、このテーマの雰囲気
 pure HTML/CSS/JS でオリジナルのサイトを生成してください。テーマのコードをコピーするのではなく、
 デザインの方向性を参考にする形です。"""
 
-    jinja2_section = f"""
-## Jinja2 テンプレート生成
-HTML ファイルを生成した後、各ファイルに対応する Jinja2 テンプレート (.j2) も生成してください。
-これにより、データ変更時に API 不要で即座にサイトを再生成できます。
-
-### 保存先
-{output_dir}/_templates/ 以下に HTML と同じ構造で配置:
-  - _templates/base.j2            … 共通レイアウト（header/nav/footer）
-  - _templates/index.html.j2
-  - _templates/about.html.j2      … 各ページ
-  - _templates/css/style.css.j2   … CSS が動的データを含む場合のみ
-
-### テンプレート変数
-  - `site` — site_data.site（url, style, color_theme 等）
-  - `data` — site_data 全体（data.basic, data.contact, data.items 等）
-  - `pages` — ページ構成リスト
-  - `item` — コレクション個別テンプレートでの現在の項目
-
-### コレクションテンプレート
-ブログ記事・イベント等、1テンプレートから複数ページを生成する場合:
-  - ファイル名: _templates/blog/_post.html.j2
-  - `item` 変数に各記事データが渡される（item.slug, item.title 等）
-
-### ルール
-1. base.j2 に {{% block content %}}{{% endblock %}} を定義し、各ページは {{% extends "base.j2" %}} を使う
-2. site_data から来る動的データのみ {{{{ }}}} で参照。静的な装飾テキストはハードコード
-3. HTML 出力を先に完成させてから、それをベースに .j2 テンプレート化する
-"""
-
-    return f"""{context}
+    # ── 共通パート ──
+    common = f"""{context}
 
 ## ツール
 - get_site_data: サイトの全データ取得（pages配列にページ構成も含む）
 - get_deploy_config / save_deploy_config: デプロイ設定
 - log_action: 操作記録
 - Write / Edit / Read / Bash: ファイル操作
-
-## 出力先（複数ページ構成）
-{output_dir}/ 以下に以下のファイルを生成:
-  - css/style.css   … 共通スタイルシート
-{page_list}
-ユーザーが定義したページ構成に従ってください。
 {wp_ref_section}
 {seo_section}
 ## データ不足時の対応
@@ -156,5 +122,47 @@ HTML ファイルを生成した後、各ファイルに対応する Jinja2 テ�
 5. レスポンシブ・モバイルファースト
 6. セマンティックHTML5、日本語
 7. sitemap.xml と robots.txt はシステムが自動生成するのでClaudeは生成しない
-{jinja2_section}
+
 日本語で応答してください。"""
+
+    if mode == "jinja2":
+        # ── 静的ジェネレータモード: Jinja2 テンプレートを生成 ──
+        return common + f"""
+
+## 出力モード: 静的ジェネレータ（Jinja2 テンプレート）
+HTMLファイルではなく、Jinja2テンプレート (.j2) を生成してください。
+生成後、システムが site_data.json で描画して HTML を出力します。
+
+### 出力先
+{output_dir}/_templates/ 以下にテンプレートを配置:
+  - _templates/base.j2            … 共通レイアウト（header/nav/footer）
+  - _templates/css/style.css.j2   … スタイルシート（動的データを含む場合）
+{("".join(f"  - _templates/{p.get('filename','index.html')}.j2\n" for p in pages))}
+CSS が site_data に依存しない場合は {output_dir}/css/style.css に直接出力してください。
+
+### テンプレート変数
+  - `site` — site_data.site（url, style, color_theme 等）
+  - `data` — site_data 全体（data.basic, data.contact, data.items 等）
+  - `pages` — ページ構成リスト
+  - `item` — コレクション個別テンプレートでの現在の項目
+
+### コレクションテンプレート
+ブログ記事・イベント等、1テンプレートから複数ページを生成する場合:
+  - ファイル名: _templates/blog/_post.html.j2
+  - `item` 変数に各記事データが渡される（item.slug, item.title 等）
+
+### ルール
+1. base.j2 に {{% block content %}}{{% endblock %}} を定義し、各ページは {{% extends "base.j2" %}} を使う
+2. site_data から来る動的データのみ {{{{ }}}} で参照。静的な装飾テキストはハードコード
+3. get_site_data でデータ構造を確認してからテンプレートを設計する
+"""
+    else:
+        # ── Claude 直接生成モード: HTML を直接書く（従来通り） ──
+        return common + f"""
+
+## 出力先（複数ページ構成）
+{output_dir}/ 以下に以下のファイルを生成:
+  - css/style.css   … 共通スタイルシート
+{page_list}
+ユーザーが定義したページ構成に従ってください。
+"""
