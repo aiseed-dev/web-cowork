@@ -83,9 +83,7 @@ brew install --cask digikam
 
 > **Flatpak・Snap 版は SQLite モードでは使用できません。** サンドボックスにより DB ファイルにアクセスできないためです。
 
-#### MySQL / MariaDB（推奨）
-
-WordPress と同じ MySQL サーバーを共有できます。digiKam・WordPress・aiseed はそれぞれ独立しており、どれも単体でそのまま動きます。
+#### MySQL / MariaDB
 
 ```bash
 # mysqlclient のインストール（必須）
@@ -95,6 +93,8 @@ pip install mysqlclient
 # 設定 → データベース → 種類を「MySQL サーバー」に変更
 # 参考: https://docs.digikam.org/en/setup_application/database_settings.html
 ```
+
+aiseed web creator の設定ダイアログで「MySQL / MariaDB」を選択し、接続情報（ホスト・ポート・ユーザー・パスワード・データベース名）を入力してください。
 
 > Flatpak・Snap 版の digiKam でも、MySQL バックエンドならネットワーク経由で接続するため **問題なく動作します。**
 
