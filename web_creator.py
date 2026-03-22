@@ -1636,16 +1636,18 @@ def main(page: ft.Page):
     open_project_picker = ft.FilePicker()
     page.overlay.append(open_project_picker)
 
-    async def _open_project_folder(e):
-        result = await open_project_picker.get_directory_path(dialog_title="プロジェクトフォルダを選択")
-        if not result: return
-        proj_dir = Path(result)
-        if not (proj_dir / "site_data.json").exists():
-            (proj_dir / "output").mkdir(exist_ok=True)
-            d = {"pages": list(DEFAULT_TPL["default_pages"]),
-                 "site": {"style": "", "color_theme": "", "extra_request": ""}}
-            save_json(proj_dir / "site_data.json", d)
-        load_project(proj_dir)
+    def _open_project_folder(e):
+        async def _do():
+            result = await open_project_picker.get_directory_path(dialog_title="プロジェクトフォルダを選択")
+            if not result: return
+            proj_dir = Path(result)
+            if not (proj_dir / "site_data.json").exists():
+                (proj_dir / "output").mkdir(exist_ok=True)
+                d = {"pages": list(DEFAULT_TPL["default_pages"]),
+                     "site": {"style": "", "color_theme": "", "extra_request": ""}}
+                save_json(proj_dir / "site_data.json", d)
+            load_project(proj_dir)
+        page.run_task(_do)
 
     # ── Start ──
     page.add(content_area)
