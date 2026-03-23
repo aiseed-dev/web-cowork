@@ -112,7 +112,7 @@ cp "$SCRIPT_DIR/aiseed-web-cowork.desktop" "$APPDIR/aiseed-web-cowork.desktop"
 cat > "$APPDIR/usr/share/metainfo/aiseed-web-cowork.appdata.xml" << APPDATA
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>com.aiseed.web-cowork</id>
+  <id>dev.aiseed.web-cowork</id>
   <name>aiseed web cowork</name>
   <summary>Template-driven website generator with digiKam integration</summary>
   <metadata_license>MIT</metadata_license>

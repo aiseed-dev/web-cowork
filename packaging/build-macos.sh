@@ -37,7 +37,7 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 BUILD_DIR="$PROJECT_DIR/build/macos"
 DIST_DIR="$PROJECT_DIR/dist"
 APP_NAME="aiseed web cowork"
-BUNDLE_ID="com.aiseed.web-cowork"
+BUNDLE_ID="dev.aiseed.web-cowork"
 VERSION=$(python3 -c "
 import tomllib, pathlib
 d = tomllib.loads(pathlib.Path('$PROJECT_DIR/pyproject.toml').read_text())
@@ -117,7 +117,7 @@ fi
 FLET_ARGS+=(
     --build-version "$VERSION"
     --product "$APP_NAME"
-    --org "com.aiseed"
+    --org "dev.aiseed"
     --project "web-creator"
 )
 
