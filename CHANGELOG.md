@@ -64,7 +64,7 @@
 初回リリース
 
 - テンプレート駆動型ホームページ生成
-- Claude Agent SDK による自律的なサイト生成
+- Claude Agent SDK による AI 協働サイト生成
 - Cloudflare Pages ワンクリックデプロイ
 - WordPress テーマ参照機能
 - テンプレート: 自然農法の農家 / Mirai Climbing グループ

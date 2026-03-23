@@ -1,11 +1,11 @@
-# aiseed web creator — macOS インストールガイド
+# aiseed web cowork — macOS インストールガイド
 
 ## DMG からインストール（推奨）
 
-### 1. aiseed web creator をインストール
+### 1. aiseed web cowork をインストール
 
-1. [GitHub Releases](https://github.com/aiseed-lab/aiseed-web-creator/releases) から最新の DMG をダウンロード
-2. DMG を開いて `aiseed web creator.app` を `Applications` フォルダにドラッグ
+1. [GitHub Releases](https://github.com/aiseed-lab/aiseed-web-cowork/releases) から最新の DMG をダウンロード
+2. DMG を開いて `aiseed web cowork.app` を `Applications` フォルダにドラッグ
 3. Applications から起動（署名・公証済みのため Gatekeeper 警告は表示されません）
 
 ### 2. digiKam をインストール（写真管理）
@@ -36,12 +36,12 @@ claude login
 brew install python@3.12
 ```
 
-### 2. aiseed web creator をセットアップ
+### 2. aiseed web cowork をセットアップ
 
 ```bash
 # リポジトリをクローン
-git clone https://github.com/aiseed-lab/aiseed-web-creator.git
-cd aiseed-web-creator
+git clone https://github.com/aiseed-lab/aiseed-web-cowork.git
+cd aiseed-web-cowork
 
 # 仮想環境を作成
 python3 -m venv .venv
@@ -65,7 +65,7 @@ python web_creator.py
 ## 使い方の流れ
 
 1. **digiKam** で写真を取り込み、タグを付ける（例: 「トマト」「収穫祭」「畑風景」）
-2. **aiseed web creator** を起動してプロジェクトを作成
+2. **aiseed web cowork** を起動してプロジェクトを作成
 3. 画像フィールドで **digiKam ボタン** をクリック
 4. アルバムやタグで写真を絞り込んで選択
 5. 選択した写真は自動的に WebP に変換・最適化されてサイトに組み込まれます

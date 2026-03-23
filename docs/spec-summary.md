@@ -1,9 +1,9 @@
-# aiseed web creator 仕様概要
+# aiseed web cowork 仕様概要
 
 ## 何をするツールか
 
-テンプレートを選んでデータを入力するだけで、HTML/CSS/JS の静的サイトを生成・公開できるデスクトップアプリ。
-AI（Claude）がサイトを自律生成する。フレームワーク依存なしの pure HTML 出力。
+AI と一緒にホームページを作るデスクトップアプリ。
+テンプレートを選んでデータを入力し、Claude と対話しながらサイトを仕上げる。フレームワーク依存なしの pure HTML 出力。
 
 ---
 
@@ -129,7 +129,7 @@ digiKam の SQLite DB を直接読み込み、写真を選択してサイトに�
 
 ### 方式A: Claude 直接生成
 
-Claude Agent SDK で HTML/CSS/JS を自律生成。
+Claude Agent SDK で、ユーザーの要望に基づいて HTML/CSS/JS を生成。
 
 ```
 site_data.json → システムプロンプト構築 → Claude Agent SDK → output/ にファイル生成
@@ -144,7 +144,7 @@ site_data.json → システムプロンプト構築 → Claude Agent SDK → ou
 Jinja2 テンプレート + site_data.json から生成。API 不使用。
 
 ```
-初回: Claude が _templates/*.j2 を生成（1回だけ API 使用）
+初回: Claude と一緒に _templates/*.j2 を作成（1回だけ API 使用）
 以後: site_data.json + Jinja2 → HTML を即座に再生成（無料）
 ```
 

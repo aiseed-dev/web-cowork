@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ──────────────────────────────────────────────────
-# aiseed web creator — AppImage ビルドスクリプト
+# aiseed web cowork — AppImage ビルドスクリプト
 #
 # 前提:
 #   - Python 3.10+
@@ -12,14 +12,14 @@
 #   bash packaging/build-appimage.sh
 #
 # 出力:
-#   dist/aiseed-web-creator-x86_64.AppImage
+#   dist/aiseed-web-cowork-x86_64.AppImage
 # ──────────────────────────────────────────────────
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 BUILD_DIR="$PROJECT_DIR/build/appimage"
-APPDIR="$BUILD_DIR/aiseed-web-creator.AppDir"
+APPDIR="$BUILD_DIR/aiseed-web-cowork.AppDir"
 DIST_DIR="$PROJECT_DIR/dist"
 VERSION=$(python3 -c "
 import tomllib, pathlib
@@ -27,7 +27,7 @@ d = tomllib.loads(pathlib.Path('$PROJECT_DIR/pyproject.toml').read_text())
 print(d['project']['version'])
 " 2>/dev/null || echo "0.1.0")
 
-echo "=== aiseed web creator AppImage Builder v${VERSION} ==="
+echo "=== aiseed web cowork AppImage Builder v${VERSION} ==="
 echo ""
 
 # ── Step 1: クリーンアップ ──
@@ -58,30 +58,30 @@ if [ "$FLET_BUILD_SUCCESS" = true ]; then
 else
     # Python 埋め込みモード: python-appimage ベースのランタイムを構築
     echo "  Python 埋め込みモードでビルド..."
-    mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib" "$APPDIR/usr/share/aiseed-web-creator"
+    mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib" "$APPDIR/usr/share/aiseed-web-cowork"
 
     # アプリケーションファイルをコピー
-    cp "$PROJECT_DIR/web_creator.py" "$APPDIR/usr/share/aiseed-web-creator/"
-    cp "$PROJECT_DIR/digikam_bridge.py" "$APPDIR/usr/share/aiseed-web-creator/"
-    cp -r "$PROJECT_DIR/templates" "$APPDIR/usr/share/aiseed-web-creator/"
-    [ -d "$PROJECT_DIR/assets" ] && cp -r "$PROJECT_DIR/assets" "$APPDIR/usr/share/aiseed-web-creator/"
-    cp "$PROJECT_DIR/requirements.txt" "$APPDIR/usr/share/aiseed-web-creator/"
-    cp "$PROJECT_DIR/pyproject.toml" "$APPDIR/usr/share/aiseed-web-creator/"
+    cp "$PROJECT_DIR/web_creator.py" "$APPDIR/usr/share/aiseed-web-cowork/"
+    cp "$PROJECT_DIR/digikam_bridge.py" "$APPDIR/usr/share/aiseed-web-cowork/"
+    cp -r "$PROJECT_DIR/templates" "$APPDIR/usr/share/aiseed-web-cowork/"
+    [ -d "$PROJECT_DIR/assets" ] && cp -r "$PROJECT_DIR/assets" "$APPDIR/usr/share/aiseed-web-cowork/"
+    cp "$PROJECT_DIR/requirements.txt" "$APPDIR/usr/share/aiseed-web-cowork/"
+    cp "$PROJECT_DIR/pyproject.toml" "$APPDIR/usr/share/aiseed-web-cowork/"
 
     # Python の仮想環境を AppDir 内に構築
     echo "  依存パッケージをインストール..."
-    python3 -m venv "$APPDIR/usr/share/aiseed-web-creator/venv" --copies
-    "$APPDIR/usr/share/aiseed-web-creator/venv/bin/pip" install --quiet --upgrade pip
-    "$APPDIR/usr/share/aiseed-web-creator/venv/bin/pip" install --quiet \
+    python3 -m venv "$APPDIR/usr/share/aiseed-web-cowork/venv" --copies
+    "$APPDIR/usr/share/aiseed-web-cowork/venv/bin/pip" install --quiet --upgrade pip
+    "$APPDIR/usr/share/aiseed-web-cowork/venv/bin/pip" install --quiet \
         -r "$PROJECT_DIR/requirements.txt"
     # Pillow（オプショナル）
-    "$APPDIR/usr/share/aiseed-web-creator/venv/bin/pip" install --quiet Pillow 2>/dev/null || true
+    "$APPDIR/usr/share/aiseed-web-cowork/venv/bin/pip" install --quiet Pillow 2>/dev/null || true
 
     # 起動スクリプト
-    cat > "$APPDIR/usr/bin/aiseed-web-creator" << 'LAUNCHER'
+    cat > "$APPDIR/usr/bin/aiseed-web-cowork" << 'LAUNCHER'
 #!/usr/bin/env bash
 HERE="$(dirname "$(readlink -f "$0")")"
-APP_DIR="$HERE/../share/aiseed-web-creator"
+APP_DIR="$HERE/../share/aiseed-web-cowork"
 export PYTHONHOME="$APP_DIR/venv"
 export PYTHONPATH="$APP_DIR:$APP_DIR/venv/lib/python3*/site-packages"
 export PATH="$APP_DIR/venv/bin:$PATH"
@@ -89,7 +89,7 @@ export PATH="$APP_DIR/venv/bin:$PATH"
 export DIGIKAM_DB_HINT="${DIGIKAM_DB_HINT:-}"
 exec "$APP_DIR/venv/bin/python3" "$APP_DIR/web_creator.py" "$@"
 LAUNCHER
-    chmod +x "$APPDIR/usr/bin/aiseed-web-creator"
+    chmod +x "$APPDIR/usr/bin/aiseed-web-cowork"
 fi
 
 # ── Step 3: AppDir 構造を整備 ──
@@ -100,26 +100,26 @@ mkdir -p "$APPDIR/usr/share/applications"
 mkdir -p "$APPDIR/usr/share/metainfo"
 
 # アイコン
-cp "$PROJECT_DIR/assets/aiseed-web-creator.svg" \
-   "$APPDIR/usr/share/icons/hicolor/scalable/apps/aiseed-web-creator.svg"
+cp "$PROJECT_DIR/assets/aiseed-web-cowork.svg" \
+   "$APPDIR/usr/share/icons/hicolor/scalable/apps/aiseed-web-cowork.svg"
 # .desktop ファイルが rsvg 未対応の環境でも動くよう SVG をルートにもコピー
-cp "$PROJECT_DIR/assets/aiseed-web-creator.svg" "$APPDIR/aiseed-web-creator.svg"
+cp "$PROJECT_DIR/assets/aiseed-web-cowork.svg" "$APPDIR/aiseed-web-cowork.svg"
 # .desktop
-cp "$SCRIPT_DIR/aiseed-web-creator.desktop" "$APPDIR/usr/share/applications/"
-cp "$SCRIPT_DIR/aiseed-web-creator.desktop" "$APPDIR/aiseed-web-creator.desktop"
+cp "$SCRIPT_DIR/aiseed-web-cowork.desktop" "$APPDIR/usr/share/applications/"
+cp "$SCRIPT_DIR/aiseed-web-cowork.desktop" "$APPDIR/aiseed-web-cowork.desktop"
 
 # AppStream メタデータ
-cat > "$APPDIR/usr/share/metainfo/aiseed-web-creator.appdata.xml" << APPDATA
+cat > "$APPDIR/usr/share/metainfo/aiseed-web-cowork.appdata.xml" << APPDATA
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>com.aiseed.web-creator</id>
-  <name>aiseed web creator</name>
+  <id>dev.aiseed.web-cowork</id>
+  <name>aiseed web cowork</name>
   <summary>Template-driven website generator with digiKam integration</summary>
   <metadata_license>MIT</metadata_license>
   <project_license>MIT</project_license>
   <description>
     <p>農家・小規模事業者向けのホームページ生成ツール。
-    Claude AI がテンプレートからサイトを自動生成します。
+    Claude AI と一緒にテンプレートからサイトを作れます。
     digiKam と連携して写真管理・選択ができます。</p>
   </description>
   <url type="homepage">https://github.com/aiseed-dev/web-creator</url>
@@ -134,7 +134,7 @@ APPDATA
 echo "[4/6] AppRun を作成..."
 cat > "$APPDIR/AppRun" << 'APPRUN'
 #!/usr/bin/env bash
-# aiseed web creator — AppImage エントリポイント
+# aiseed web cowork — AppImage エントリポイント
 set -euo pipefail
 
 SELF="$(readlink -f "$0")"
@@ -162,7 +162,7 @@ fi
 export PATH="$HERE/usr/bin:$PATH"
 export LD_LIBRARY_PATH="${HERE}/usr/lib:${LD_LIBRARY_PATH:-}"
 
-exec "$HERE/usr/bin/aiseed-web-creator" "$@"
+exec "$HERE/usr/bin/aiseed-web-cowork" "$@"
 APPRUN
 chmod +x "$APPDIR/AppRun"
 
@@ -184,7 +184,7 @@ if [ ! -f "$APPIMAGETOOL" ]; then
     chmod +x "$APPIMAGETOOL"
 fi
 
-OUTPUT_NAME="aiseed-web-creator-${VERSION}-${ARCH}.AppImage"
+OUTPUT_NAME="aiseed-web-cowork-${VERSION}-${ARCH}.AppImage"
 ARCH="$ARCH" "$APPIMAGETOOL" "$APPDIR" "$DIST_DIR/$OUTPUT_NAME" 2>&1 | tail -5
 
 # ── Step 6: 完了 ──
@@ -201,4 +201,4 @@ echo ""
 echo "  digiKam と一緒に使う場合:"
 echo "    1. digiKam の AppImage をダウンロード: https://www.digikam.org/download/"
 echo "    2. 写真を digiKam で整理・タグ付け"
-echo "    3. aiseed web creator を起動 → 画像フィールドで digiKam ボタンをクリック"
+echo "    3. aiseed web cowork を起動 → 画像フィールドで digiKam ボタンをクリック"

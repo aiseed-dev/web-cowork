@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=aiseed web creator
+Name=aiseed web cowork
 GenericName=Website Creator
 Comment=Template-driven website generator with Claude AI and digiKam integration
-Exec=aiseed-web-creator
-Icon=aiseed-web-creator
+Exec=aiseed-web-cowork
+Icon=aiseed-web-cowork
 Categories=Development;WebDevelopment;Graphics;
 Keywords=website;homepage;farm;digikam;photo;AI;
 Terminal=false
-StartupWMClass=aiseed-web-creator
+StartupWMClass=aiseed-web-cowork
 MimeType=application/json;

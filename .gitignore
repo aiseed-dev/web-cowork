@@ -23,7 +23,7 @@ env/
 .DS_Store
 Thumbs.db
 
-# aiseed web creator — user data
+# aiseed web cowork — user data
 projects/
 config.json
 

@@ -2,8 +2,8 @@
 
 ## 概要
 
-aiseed web creator は「テンプレート + プラグイン駆動型」のホームページ生成ツールです。
-1つのアプリケーションで、農園・クライミングクラブ・企業など、あらゆるジャンルのサイトを生成できます。
+aiseed web cowork は「AI と一緒にホームページを作る」ツールです。テンプレート + プラグイン駆動型で、
+1つのアプリケーションで、農園・クライミングクラブ・企業など、あらゆるジャンルのサイトを AI と一緒に作れます。
 
 **設計原則:**
 - テンプレートJSON 1ファイルが UI・プロンプト・データ構造のすべてを定義
@@ -169,7 +169,7 @@ digiKam ブラウザ（Flet GUI）
 
 ### 4. Claude Agent SDK 連携
 
-ビルド時に Claude Agent SDK を使用してサイトを自律生成します。
+ビルド時に Claude Agent SDK を使用して、ユーザーと Claude が一緒にサイトを作ります。
 
 ```
 ユーザー ──[生成ボタン]──> build_system_prompt() でプロンプト構築
@@ -188,7 +188,7 @@ digiKam ブラウザ（Flet GUI）
                          └── max_turns: 40
                                 │
                                 ▼
-                        Claude が自律的にファイル生成
+                        Claude がユーザーの要望に基づきファイル生成
                          ├── get_site_data → データ取得
                          ├── Write → HTML/CSS ファイル作成
                          ├── Read → 品質チェック
@@ -303,7 +303,7 @@ http://localhost:8080    CF / SSH / FTP
 | レイヤー | 技術 | 役割 |
 |----------|------|------|
 | GUI | Flet (Flutter for Python) | クロスプラットフォーム UI |
-| AI | Claude Agent SDK | サイト自律生成（直接生成モード） |
+| AI | Claude Agent SDK | AI と一緒にサイト生成（直接生成モード） |
 | ツール連携 | MCP (Model Context Protocol) | Claude にデータアクセス提供 |
 | テンプレート | Jinja2 | 静的ジェネレータのテンプレートエンジン |
 | Markdown | markdown-it-py | コンテンツの Markdown → HTML 変換 |

@@ -1,7 +1,7 @@
 [project]
-name = "aiseed-web-creator"
+name = "aiseed-web-cowork"
 version = "0.1.0"
-description = "テンプレート駆動型ホームページ生成ツール — Claude が複数ページサイトを自律生成"
+description = "AI と一緒にホームページを作るツール — テンプレート駆動型、Claude と一緒にサイトを作成"
 readme = "README.md"
 license = {text = "AGPL-3.0"}
 requires-python = ">=3.10"

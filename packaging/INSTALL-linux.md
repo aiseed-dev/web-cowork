@@ -1,6 +1,6 @@
-# aiseed web creator — Linux インストールガイド
+# aiseed web cowork — Linux インストールガイド
 
-## かんたんセットアップ（digiKam + aiseed web creator）
+## かんたんセットアップ（digiKam + aiseed web cowork）
 
 ### 1. digiKam をインストール
 
@@ -15,12 +15,12 @@ chmod +x digikam-*.appimage
 
 > 最新版は https://www.digikam.org/download/ からダウンロードしてください。
 
-### 2. aiseed web creator をインストール
+### 2. aiseed web cowork をインストール
 
 ```bash
 # ダウンロードフォルダに保存
 cd ~/Downloads
-chmod +x aiseed-web-creator-*-x86_64.AppImage
+chmod +x aiseed-web-cowork-*-x86_64.AppImage
 ```
 
 ### 3. 起動と初期設定
@@ -29,8 +29,8 @@ chmod +x aiseed-web-creator-*-x86_64.AppImage
 # digiKam を起動して写真を取り込み・整理
 ./digikam-*.appimage &
 
-# aiseed web creator を起動
-./aiseed-web-creator-*-x86_64.AppImage
+# aiseed web cowork を起動
+./aiseed-web-cowork-*-x86_64.AppImage
 ```
 
 初回起動時に digiKam のデータベースパスを聞かれます。
@@ -55,7 +55,7 @@ sudo apt install appimagelauncher
 ```bash
 # AppImage を ~/Applications に移動
 mkdir -p ~/Applications
-mv aiseed-web-creator-*-x86_64.AppImage ~/Applications/
+mv aiseed-web-cowork-*-x86_64.AppImage ~/Applications/
 mv digikam-*.appimage ~/Applications/
 ```
 
@@ -64,7 +64,7 @@ mv digikam-*.appimage ~/Applications/
 ## 使い方の流れ
 
 1. **digiKam** で農場の写真を取り込み、タグを付ける（例: 「トマト」「収穫祭」「畑風景」）
-2. **aiseed web creator** を起動してプロジェクトを作成
+2. **aiseed web cowork** を起動してプロジェクトを作成
 3. 画像フィールドで **digiKam ボタン** をクリック
 4. アルバムやタグで写真を絞り込んで選択
 5. 選択した写真は自動的に WebP に変換・最適化されてサイトに組み込まれます
@@ -83,7 +83,7 @@ cd web-creator
 pip install flet  # flet CLI（オプション、なくても動作）
 
 bash packaging/build-appimage.sh
-# → dist/aiseed-web-creator-x.x.x-x86_64.AppImage
+# → dist/aiseed-web-cowork-x.x.x-x86_64.AppImage
 ```
 
 ## トラブルシューティング
@@ -94,7 +94,7 @@ bash packaging/build-appimage.sh
 sudo apt install fuse libfuse2
 
 # または --appimage-extract で展開して実行
-./aiseed-web-creator-*.AppImage --appimage-extract
+./aiseed-web-cowork-*.AppImage --appimage-extract
 ./squashfs-root/AppRun
 ```
 

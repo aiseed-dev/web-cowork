@@ -1,6 +1,6 @@
 # ユーザーガイド
 
-aiseed web creator を使って、テンプレートからホームページを生成・公開する手順です。
+aiseed web cowork を使って、AI と一緒にテンプレートからホームページを生成・公開する手順です。
 
 ## 前提条件
 
@@ -12,8 +12,8 @@ aiseed web creator を使って、テンプレートからホームページを�
 
 ```bash
 # リポジトリをクローン
-git clone https://github.com/aiseed-lab/aiseed-web-creator.git
-cd aiseed-web-creator
+git clone https://github.com/aiseed-lab/aiseed-web-cowork.git
+cd aiseed-web-cowork
 
 # 仮想環境を作成（推奨）
 python -m venv .venv
@@ -144,11 +144,11 @@ SEO セクションで以下を設定できます:
 
 ### 方式 A: Claude 直接生成
 
-Claude が HTML/CSS/JS を直接書きます。
+あなたの要望に基づいて Claude が HTML/CSS/JS を作成します。
 
 1. 「Claude 直接生成」を選択
 2. 「生成」ボタンをクリック
-3. Claude がデータを読み取り、複数ページのサイトを自律生成
+3. Claude がデータを読み取り、あなたと一緒に複数ページのサイトを作成
 4. 完了後、チャット入力欄から修正指示を送れます
 
 ```

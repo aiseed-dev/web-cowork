@@ -2,7 +2,7 @@
 
 ## コンセプト
 
-aiseed hub は、aiseed web creator でホームページを作った人を **応援する** ためのプラットフォームです。
+aiseed hub は、aiseed web cowork でホームページを作った人を **応援する** ためのプラットフォームです。
 
 - **QR コード** → 個別サイトに直接アクセス（hub を経由しない）
 - **アクセス解析タグ** → 個別サイトに埋め込み、hub API にビーコン送信
@@ -91,7 +91,7 @@ hub を経由しないので、サイトが直接開く。
 
 ### 個別サイトへの埋め込み
 
-aiseed web creator のビルド時に、全ページの `</body>` 前に自動挿入:
+aiseed web cowork のビルド時に、全ページの `</body>` 前に自動挿入:
 
 ```html
 <script
@@ -135,7 +135,7 @@ Cookie 不要なのでバナー表示も不要。
 
 ### 作り手 (Maker)
 
-aiseed web creator でサイトを作った事業者・個人。
+aiseed web cowork でサイトを作った事業者・個人。
 
 ```json
 {
@@ -208,7 +208,7 @@ POST /api/v1/auth/signin
 
 ### 作り手認証（サイトトークン）
 
-aiseed web creator からのデータ同期に使用。
+aiseed web cowork からのデータ同期に使用。
 
 ```
 Authorization: Bearer {site_token}
@@ -315,7 +315,7 @@ CORS ヘッダーで全 origin を許可（個別サイトのドメインは多�
   "_aiseed": {
     "version": "1.0",
     "generated": "2026-04-01T10:00:00+09:00",
-    "generator": "aiseed-web-creator"
+    "generator": "aiseed-web-cowork"
   },
   "site": {
     "url": "https://awa-farm.pages.dev",
@@ -554,7 +554,7 @@ QR コードの中身: `https://awa-farm.pages.dev/?ref=qr&p=ninjin`
 
 ---
 
-## aiseed web creator との連携
+## aiseed web cowork との連携
 
 ### hub 機能は全て選択制
 

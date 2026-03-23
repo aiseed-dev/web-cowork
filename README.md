@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="assets/aiseed-web-creator.svg" alt="aiseed web creator" width="120">
+  <img src="assets/aiseed-web-creator.svg" alt="aiseed web cowork" width="120">
 </p>
 
-<h1 align="center">aiseed web creator</h1>
+<h1 align="center">aiseed web cowork</h1>
 
 <p align="center">
-  <strong>起業する人の、はじめてのホームページ。</strong><br>
-  テンプレートを選んでデータを入力するだけ。AI があなたのビジネスサイトを作ります。
+  <strong>AI と一緒に作る、はじめてのホームページ。</strong><br>
+  テンプレートを選んでデータを入力するだけ。AI と一緒にあなたのビジネスサイトを作ります。
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 
 ## これは何？
 
-**aiseed web creator** は、個人で起業する人がプロ品質のホームページを持てるようにする Web 作成ツールです。
+**aiseed web cowork** は、AI と一緒にホームページを作るツールです。個人で起業する人がプロ品質のサイトを持てるようにします。
 
 - フリーランス、農家、クリエイター、小さな会社など **あらゆる個人ビジネスに対応**
 - HTML/CSS/JS を直接生成するので **WordPress 不要、サーバー代 0 円**（Cloudflare Pages）
@@ -37,11 +37,11 @@
 
 まだの方は [公式ガイド](https://code.claude.com/docs/en/overview) を参照してください。ターミナル・VS Code・デスクトップアプリなど、お好みの環境で使えます。
 
-### 2. aiseed web creator をセットアップ
+### 2. aiseed web cowork をセットアップ
 
 ```bash
-git clone https://github.com/aiseed-lab/web-creator.git
-cd web-creator
+git clone https://github.com/aiseed-lab/web-cowork.git
+cd web-cowork
 pip install -r requirements.txt
 ```
 
@@ -55,7 +55,7 @@ python web_creator.py
 
 1. **テンプレートを選択** — ✍️ 個人ブログ / 💼 ポートフォリオ / 🌿 農家 / 🏢 企業 など
 2. **データタブでフォーム入力** — 屋号、紹介文、実績、写真などを入力
-3. **ビルドタブで生成** — AI が複数ページのサイトを自律生成
+3. **ビルドタブで生成** — AI と一緒に複数ページのサイトを作成
 4. **デプロイタブで公開** — Cloudflare Pages / SSH / FTP にワンクリック
 
 ### 2つのビルド方式
@@ -64,7 +64,7 @@ python web_creator.py
 
 | 方式 | 仕組み | 特徴 |
 |---|---|---|
-| **Claude 直接生成** | Claude が HTML/CSS/JS を直接書く | 自由度が高い。デザインの細かい調整やチャットでの修正が可能 |
+| **Claude 直接生成** | あなたの要望を伝えると Claude が HTML/CSS/JS を作成 | 自由度が高い。チャットで「ここをこうして」と対話しながら仕上げられる |
 | **静的ジェネレータ** | Claude が Jinja2 テンプレートを作成 → 以降は Jinja2 + site_data.json + content/*.md で生成 | データ更新時は API 不要で即座に再生成 |
 
 どちらも同じテンプレート・プラグイン・デプロイ機能を利用できます。
@@ -139,7 +139,7 @@ pip install mysqlclient
 # 参考: https://docs.digikam.org/en/setup_application/database_settings.html
 ```
 
-aiseed web creator の設定ダイアログで「MySQL / MariaDB」を選択し、接続情報（ホスト・ポート・ユーザー・パスワード・データベース名）を入力してください。
+aiseed web cowork の設定ダイアログで「MySQL / MariaDB」を選択し、接続情報（ホスト・ポート・ユーザー・パスワード・データベース名）を入力してください。
 
 > Flatpak・Snap 版の digiKam でも、MySQL バックエンドならネットワーク経由で接続するため **問題なく動作します。**
 
@@ -169,7 +169,7 @@ aiseed web creator の設定ダイアログで「MySQL / MariaDB」を選択し�
 
 テンプレートに依存しない機能を「プラグイン」として提供します。`plugins/` に配置するだけで全テンプレートで利用可能。
 
-**プラグインも Claude が作れます。**「予約フォームが欲しい」「FAQ ページを追加したい」と伝えるだけで、Claude が plugin.json と参照コードを生成し、すぐに使えるプラグインを作ってくれます。従来なら Web 制作会社に追加開発を依頼して数十万円かかるような機能も、プラグイン1つで実現できます。
+**プラグインも Claude と一緒に作れます。**「予約フォームが欲しい」「FAQ ページを追加したい」と伝えるだけで、Claude と一緒に plugin.json と参照コードを作り、すぐに使えるプラグインが完成します。従来なら Web 制作会社に追加開発を依頼して数十万円かかるような機能も、プラグイン1つで実現できます。
 
 | プラグイン | 機能 |
 |---|---|
