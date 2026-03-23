@@ -1,6 +1,6 @@
 # ユーザーガイド
 
-aiseed web creator を使って、テンプレートからホームページを生成・公開する手順です。
+aiseed web cowork を使って、AI と一緒にテンプレートからホームページを生成・公開する手順です。
 
 ## 前提条件
 
@@ -12,8 +12,8 @@ aiseed web creator を使って、テンプレートからホームページを�
 
 ```bash
 # リポジトリをクローン
-git clone https://github.com/aiseed-lab/aiseed-web-creator.git
-cd aiseed-web-creator
+git clone https://github.com/aiseed-lab/aiseed-web-cowork.git
+cd aiseed-web-cowork
 
 # 仮想環境を作成（推奨）
 python -m venv .venv

@@ -1,4 +1,4 @@
-# aiseed web creator 仕様概要
+# aiseed web cowork 仕様概要
 
 ## 何をするツールか
 

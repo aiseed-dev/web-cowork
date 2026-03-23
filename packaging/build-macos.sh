@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ──────────────────────────────────────────────────
-# aiseed web creator — macOS ビルド・署名・公証スクリプト
+# aiseed web cowork — macOS ビルド・署名・公証スクリプト
 #
 # 前提:
 #   - macOS 上で実行
@@ -28,7 +28,7 @@
 #   ARCH=arm64|x86_64   — 特定アーキテクチャのみビルド（省略時: ユニバーサル）
 #
 # 出力:
-#   dist/aiseed-web-creator-<version>-macos-universal.dmg
+#   dist/aiseed-web-cowork-<version>-macos-universal.dmg
 # ──────────────────────────────────────────────────
 set -euo pipefail
 
@@ -36,8 +36,8 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 BUILD_DIR="$PROJECT_DIR/build/macos"
 DIST_DIR="$PROJECT_DIR/dist"
-APP_NAME="aiseed web creator"
-BUNDLE_ID="com.aiseed.web-creator"
+APP_NAME="aiseed web cowork"
+BUNDLE_ID="com.aiseed.web-cowork"
 VERSION=$(python3 -c "
 import tomllib, pathlib
 d = tomllib.loads(pathlib.Path('$PROJECT_DIR/pyproject.toml').read_text())
@@ -48,7 +48,7 @@ print(d['project']['version'])
 SKIP_SIGN="${SKIP_SIGN:-0}"
 SKIP_DMG="${SKIP_DMG:-0}"
 
-echo "=== aiseed web creator macOS Builder v${VERSION} ==="
+echo "=== aiseed web cowork macOS Builder v${VERSION} ==="
 echo ""
 
 # ── 前提チェック ──
@@ -137,7 +137,7 @@ echo "  ビルド成功: $APP_BUNDLE"
 # ── Step 4: アイコンを設定 ──
 echo "[4/7] アプリアイコンを設定..."
 ICONSET_DIR="$BUILD_DIR/AppIcon.iconset"
-ICON_SVG="$PROJECT_DIR/assets/aiseed-web-creator.svg"
+ICON_SVG="$PROJECT_DIR/assets/aiseed-web-cowork.svg"
 
 if [[ -f "$ICON_SVG" ]] && command -v rsvg-convert &>/dev/null; then
     # SVG → PNG → icns 変換
@@ -320,7 +320,7 @@ else
     echo "[7/7] DMG を作成..."
 
     ARCH_SUFFIX="${ARCH:-universal}"
-    DMG_NAME="aiseed-web-creator-${VERSION}-macos-${ARCH_SUFFIX}.dmg"
+    DMG_NAME="aiseed-web-cowork-${VERSION}-macos-${ARCH_SUFFIX}.dmg"
     DMG_PATH="$DIST_DIR/$DMG_NAME"
     DMG_TEMP="$BUILD_DIR/dmg-staging"
 
@@ -333,27 +333,27 @@ else
 
     # README を同梱
     cat > "$DMG_TEMP/はじめにお読みください.txt" << README
-aiseed web creator v${VERSION}
+aiseed web cowork v${VERSION}
 
 【インストール方法】
-  「aiseed web creator.app」を「Applications」フォルダにドラッグしてください。
+  「aiseed web cowork.app」を「Applications」フォルダにドラッグしてください。
 
 【前提ソフトウェア】
   - digiKam（写真管理）: https://www.digikam.org/download/
   - Claude CLI: npm install -g @anthropic-ai/claude-code
 
 【初回起動】
-  1. Applications フォルダから aiseed web creator を起動
+  1. Applications フォルダから aiseed web cowork を起動
   2. ターミナルで claude login を実行して認証
 
 【詳しい使い方】
-  https://github.com/aiseed-lab/aiseed-web-creator
+  https://github.com/aiseed-lab/aiseed-web-cowork
 README
 
     # DMG を生成
     rm -f "$DMG_PATH"
     hdiutil create \
-        -volname "aiseed web creator" \
+        -volname "aiseed web cowork" \
         -srcfolder "$DMG_TEMP" \
         -ov \
         -format UDZO \

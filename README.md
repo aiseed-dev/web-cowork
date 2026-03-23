@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="assets/aiseed-web-creator.svg" alt="aiseed web creator" width="120">
+  <img src="assets/aiseed-web-creator.svg" alt="aiseed web cowork" width="120">
 </p>
 
-<h1 align="center">aiseed web creator</h1>
+<h1 align="center">aiseed web cowork</h1>
 
 <p align="center">
-  <strong>起業する人の、はじめてのホームページ。</strong><br>
-  テンプレートを選んでデータを入力するだけ。AI があなたのビジネスサイトを作ります。
+  <strong>AI と一緒に作る、はじめてのホームページ。</strong><br>
+  テンプレートを選んでデータを入力するだけ。AI と一緒にあなたのビジネスサイトを作ります。
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 
 ## これは何？
 
-**aiseed web creator** は、個人で起業する人がプロ品質のホームページを持てるようにする Web 作成ツールです。
+**aiseed web cowork** は、AI と一緒にホームページを作るツールです。個人で起業する人がプロ品質のサイトを持てるようにします。
 
 - フリーランス、農家、クリエイター、小さな会社など **あらゆる個人ビジネスに対応**
 - HTML/CSS/JS を直接生成するので **WordPress 不要、サーバー代 0 円**（Cloudflare Pages）
@@ -37,11 +37,11 @@
 
 まだの方は [公式ガイド](https://code.claude.com/docs/en/overview) を参照してください。ターミナル・VS Code・デスクトップアプリなど、お好みの環境で使えます。
 
-### 2. aiseed web creator をセットアップ
+### 2. aiseed web cowork をセットアップ
 
 ```bash
-git clone https://github.com/aiseed-lab/web-creator.git
-cd web-creator
+git clone https://github.com/aiseed-lab/web-cowork.git
+cd web-cowork
 pip install -r requirements.txt
 ```
 
@@ -139,7 +139,7 @@ pip install mysqlclient
 # 参考: https://docs.digikam.org/en/setup_application/database_settings.html
 ```
 
-aiseed web creator の設定ダイアログで「MySQL / MariaDB」を選択し、接続情報（ホスト・ポート・ユーザー・パスワード・データベース名）を入力してください。
+aiseed web cowork の設定ダイアログで「MySQL / MariaDB」を選択し、接続情報（ホスト・ポート・ユーザー・パスワード・データベース名）を入力してください。
 
 > Flatpak・Snap 版の digiKam でも、MySQL バックエンドならネットワーク経由で接続するため **問題なく動作します。**
 

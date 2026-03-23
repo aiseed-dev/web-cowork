@@ -1,12 +1,12 @@
 # コントリビューションガイド
 
-aiseed web creator への貢献を歓迎します！
+aiseed web cowork への貢献を歓迎します！
 
 ## 開発環境のセットアップ
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/aiseed-web-creator.git
-cd aiseed-web-creator
+git clone https://github.com/YOUR_USERNAME/aiseed-web-cowork.git
+cd aiseed-web-cowork
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements.txt

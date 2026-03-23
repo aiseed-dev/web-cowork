@@ -1,6 +1,6 @@
 # MCP / API 仕様書
 
-aiseed web creator が使用する MCP ツールと外部 API の仕様です。
+aiseed web cowork が使用する MCP ツールと外部 API の仕様です。
 
 ## MCP Server: aiseed
 

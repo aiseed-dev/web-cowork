@@ -1,6 +1,6 @@
 # 開発ロードマップ
 
-aiseed web creator の開発計画です。
+aiseed web cowork の開発計画です。
 
 ## v0.1.0 — MVP（完了）
 
