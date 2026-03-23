@@ -119,7 +119,7 @@ cat > "$APPDIR/usr/share/metainfo/aiseed-web-cowork.appdata.xml" << APPDATA
   <project_license>MIT</project_license>
   <description>
     <p>農家・小規模事業者向けのホームページ生成ツール。
-    Claude AI がテンプレートからサイトを自動生成します。
+    Claude AI と一緒にテンプレートからサイトを作れます。
     digiKam と連携して写真管理・選択ができます。</p>
   </description>
   <url type="homepage">https://github.com/aiseed-dev/web-creator</url>

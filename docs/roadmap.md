@@ -7,7 +7,7 @@ aiseed web cowork の開発計画です。
 初回リリース。基本的なサイト生成フローが動作する状態。
 
 - [x] テンプレート駆動型フォームUI（Flet）
-- [x] Claude Agent SDK によるサイト自律生成
+- [x] Claude Agent SDK による AI 協働サイト生成
 - [x] MCP Server（get_site_data, deploy_config, log_action）
 - [x] 複数ページ生成（共通ナビ・フッター・共通CSS）
 - [x] Cloudflare Pages デプロイ
@@ -92,6 +92,6 @@ aiseed web cowork の開発計画です。
 
 - **aiseed CLI モード** — GUI なしでコマンドラインからサイト生成
 - **aiseed Cloud** — ブラウザ上で動作する SaaS 版
-- **AI テンプレート自動生成** — 「○○のサイトを作りたい」と言うだけでテンプレートJSON自体を生成
+- **AI テンプレート共創** — 「○○のサイトを作りたい」と伝えるだけで、AI と一緒にテンプレートJSON自体を作成
 - **バージョニング** — サイトの変更履歴を管理、任意のバージョンにロールバック
-- **A/B テスト** — 複数デザインの自動生成と効果比較
+- **A/B テスト** — AI と一緒に複数デザインを作成し効果比較
