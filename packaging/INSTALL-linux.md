@@ -76,8 +76,8 @@ mv digikam-*.appimage ~/Applications/
 ソースからビルドする場合:
 
 ```bash
-git clone https://github.com/aiseed-dev/web-creator.git
-cd web-creator
+git clone https://github.com/aiseed-dev/web-cowork.git
+cd web-cowork
 
 # 依存: Python 3.10+, pip, wget
 pip install flet  # flet CLI（オプション、なくても動作）

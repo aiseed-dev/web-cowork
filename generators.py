@@ -44,7 +44,7 @@ def generate_feed(output_dir: Path, site_url: str, data: dict):
         "_aiseed": {
             "version": "1.0",
             "generated": now,
-            "generator": "aiseed-web-creator",
+            "generator": "aiseed-web-cowork",
         },
         "site": {
             "url": site_url,
@@ -111,7 +111,7 @@ def generate_feed(output_dir: Path, site_url: str, data: dict):
     feed["_aiseed"] = {
         "version": "1.0",
         "generated": now,
-        "generator": "aiseed-web-creator",
+        "generator": "aiseed-web-cowork",
     }
 
     (output_dir / "feed.json").write_text(

@@ -213,7 +213,7 @@ aiseed-plugin-contact-form/
 5. ビルド時にClaudeがプラグインを読み込み、サイトに組み込む
 
 ```
-web-creator/
+web-cowork/
 ├── plugins/
 │   ├── photo-gallery/    # 収録済み
 │   │   ├── plugin.json

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/aiseed-web-creator.svg" alt="aiseed web cowork" width="120">
+  <img src="assets/aiseed-web-cowork.svg" alt="aiseed web cowork" width="120">
 </p>
 
 <h1 align="center">aiseed web cowork</h1>
@@ -219,7 +219,7 @@ WordPress.org のプロ品質テーマを、デザインの参考として活用
 ## アーキテクチャ
 
 ```
-web-creator/
+web-cowork/
 ├── web_creator.py            # メインアプリ（Flet GUI + Agent 連携）
 ├── static_generator.py       # Jinja2 静的サイトジェネレーター
 ├── templates/                # テンプレート JSON

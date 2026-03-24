@@ -52,7 +52,7 @@ aiseed web cowork は「AI と一緒にホームページを作る」ツール�
 ## ディレクトリ構造
 
 ```
-web-creator/
+web-cowork/
 ├── web_creator.py          # メインアプリ（Flet GUI + Agent連携）
 ├── templates/              # テンプレートJSON（ドメイン定義）
 │   ├── personal-blog.json  # ✍️ 個人ブログ
