@@ -8,7 +8,7 @@
 #   - wget, fuse (AppImage 実行用)
 #
 # 使い方:
-#   cd /path/to/web-creator
+#   cd /path/to/web-cowork
 #   bash packaging/build-appimage.sh
 #
 # 出力:
@@ -122,7 +122,7 @@ cat > "$APPDIR/usr/share/metainfo/aiseed-web-cowork.appdata.xml" << APPDATA
     Claude AI と一緒にテンプレートからサイトを作れます。
     digiKam と連携して写真管理・選択ができます。</p>
   </description>
-  <url type="homepage">https://github.com/aiseed-dev/web-creator</url>
+  <url type="homepage">https://github.com/aiseed-dev/web-cowork</url>
   <releases>
     <release version="${VERSION}" date="$(date +%Y-%m-%d)"/>
   </releases>

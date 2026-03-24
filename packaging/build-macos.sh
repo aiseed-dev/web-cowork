@@ -13,7 +13,7 @@
 #   - App Store Connect API キーまたは Apple ID 認証情報
 #
 # 使い方:
-#   cd /path/to/web-creator
+#   cd /path/to/web-cowork
 #   bash packaging/build-macos.sh
 #
 # 環境変数（署名・公証に必要）:
@@ -118,7 +118,7 @@ FLET_ARGS+=(
     --build-version "$VERSION"
     --product "$APP_NAME"
     --org "dev.aiseed"
-    --project "web-creator"
+    --project "web-cowork"
 )
 
 echo "  flet build macos を実行中..."
