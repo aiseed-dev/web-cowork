@@ -1,0 +1,202 @@
+<!-- ブログ個別記事ページ — Claude が参考にするリファレンス実装 -->
+
+<style>
+/* --- 記事ページ --- */
+.post-header {
+  margin-bottom: 32px;
+}
+.post-thumbnail {
+  width: 100%;
+  max-height: 400px;
+  object-fit: cover;
+  border-radius: 12px;
+  margin-bottom: 24px;
+}
+.post-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  color: var(--text2, #888);
+}
+.post-category {
+  background: var(--accent);
+  color: #fff;
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.post-title {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-bottom: 16px;
+}
+
+/* 記事本文 */
+.post-content {
+  max-width: 720px;
+  margin: 0 auto;
+  font-size: 16px;
+  line-height: 1.8;
+  color: var(--text, #333);
+}
+.post-content h2 {
+  font-size: 24px;
+  margin-top: 40px;
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--accent, #6c8ee0);
+}
+.post-content h3 {
+  font-size: 20px;
+  margin-top: 32px;
+  margin-bottom: 12px;
+}
+.post-content p {
+  margin-bottom: 16px;
+}
+.post-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  margin: 16px 0;
+}
+.post-content blockquote {
+  border-left: 4px solid var(--accent, #6c8ee0);
+  padding: 12px 20px;
+  margin: 16px 0;
+  background: var(--surface, #f9f9f9);
+  border-radius: 0 8px 8px 0;
+}
+
+/* タグ */
+.post-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 32px 0;
+}
+.post-tag {
+  padding: 4px 12px;
+  border: 1px solid var(--border, #ddd);
+  border-radius: 16px;
+  font-size: 12px;
+  color: var(--text2, #888);
+  text-decoration: none;
+}
+.post-tag:hover {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+/* SNS シェアボタン */
+.post-share {
+  display: flex;
+  gap: 12px;
+  margin: 32px 0;
+  padding: 20px 0;
+  border-top: 1px solid var(--border, #eee);
+}
+.post-share a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  text-decoration: none;
+  color: #fff;
+  transition: opacity 0.2s;
+}
+.post-share a:hover { opacity: 0.8; }
+.share-x { background: #000; }
+.share-fb { background: #1877f2; }
+.share-line { background: #06c755; }
+
+/* 前後記事ナビ */
+.post-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 40px 0;
+  padding: 24px 0;
+  border-top: 1px solid var(--border, #eee);
+}
+.post-nav a {
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  border: 1px solid var(--border, #eee);
+  border-radius: 8px;
+  text-decoration: none;
+  transition: border-color 0.2s;
+}
+.post-nav a:hover {
+  border-color: var(--accent);
+}
+.post-nav .label {
+  font-size: 12px;
+  color: var(--text2, #888);
+  margin-bottom: 4px;
+}
+.post-nav .title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text, #333);
+}
+.post-nav .next {
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .post-title { font-size: 24px; }
+  .post-nav { grid-template-columns: 1fr; }
+}
+</style>
+
+<!-- 記事ヘッダー -->
+<article>
+  <header class="post-header">
+    <img class="post-thumbnail" src="images/post-thumb.webp" alt="記事タイトル">
+    <div class="post-meta">
+      <span class="post-category">栽培日記</span>
+      <time>2026年3月15日</time>
+    </div>
+    <h1 class="post-title">初めての自然栽培トマト</h1>
+  </header>
+
+  <!-- 本文 -->
+  <div class="post-content">
+    <!-- site_data.blog[n].content をここに埋め込む -->
+  </div>
+
+  <!-- タグ -->
+  <div class="post-tags">
+    <a href="blog.html?tag=トマト" class="post-tag">#トマト</a>
+    <a href="blog.html?tag=自然栽培" class="post-tag">#自然栽培</a>
+  </div>
+
+  <!-- シェアボタン -->
+  <div class="post-share">
+    <a href="https://twitter.com/intent/tweet?url=URL&text=TITLE" class="share-x" target="_blank" rel="noopener">X でシェア</a>
+    <a href="https://www.facebook.com/sharer/sharer.php?u=URL" class="share-fb" target="_blank" rel="noopener">Facebook</a>
+    <a href="https://social-plugins.line.me/lineit/share?url=URL" class="share-line" target="_blank" rel="noopener">LINE</a>
+  </div>
+
+  <!-- 前後記事 -->
+  <nav class="post-nav">
+    <a href="blog/prev-post.html">
+      <span class="label">← 前の記事</span>
+      <span class="title">前の記事タイトル</span>
+    </a>
+    <a href="blog/next-post.html" class="next">
+      <span class="label">次の記事 →</span>
+      <span class="title">次の記事タイトル</span>
+    </a>
+  </nav>
+</article>

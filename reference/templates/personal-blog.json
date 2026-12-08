@@ -1,0 +1,126 @@
+{
+  "template_name": "個人ブログ",
+  "template_id": "personal-blog",
+  "icon": "✍️",
+  "theme": {
+    "dark": "#18181b", "mid": "#1f1f23", "accent": "#f59e0b", "green": "#34d399",
+    "text": "#f4f4f5", "text2": "#a1a1aa", "surface": "#27272a", "border": "#3f3f46"
+  },
+  "system_prompt_context": "あなたは個人ブログ・情報発信サイトの制作専門デザイナーです。\n\n## デザイン\nGoogle Fonts — 読みやすさと個性を両立するタイポグラフィ\n- 見出し: 'Playfair Display', 'Lora', 'Merriweather' 等の読みやすいセリフ体\n- 本文: 'Noto Sans JP' (weight: 400/700) — 長文でも疲れない\n- 行間: 1.8〜2.0（日本語ブログに最適な余白）\n\n読みやすさ最優先のレイアウト:\n- 本文の最大幅は 680px〜720px（読みやすい一行の長さ）\n- 記事一覧はカード型 or リスト型、カテゴリフィルタ付き\n- サイドバーはオプション（プロフィール、カテゴリ、人気記事）\n- 目次（Table of Contents）を長い記事に自動生成\n\nSNS連携:\n- 記事のシェアボタン（X, Facebook, LINE, はてなブックマーク）\n- プロフィールカードにSNSリンク\n\n## 画像\n画像は digiKam で管理されており、images/ ディレクトリに WebP 形式で配置されています。\n画像が指定されていないセクションは、テキストのみで魅力的にレイアウトしてください。\n外部画像サービスは使用しないでください。\n\n## トーン\n個人の声が伝わる、親しみやすいデザイン。\n「自分メディア」として信頼感と個性を両立。\n読者が「また読みたい」と思えるような、心地よい読書体験を提供。",
+
+  "data_sections": [
+    {
+      "id": "basic",
+      "title": "ブログ情報",
+      "type": "fields",
+      "fields": [
+        {"key": "hero_image", "label": "ヘッダー画像", "type": "image", "hint": "ブログのトップに表示される画像"},
+        {"key": "blog_name", "label": "ブログ名", "hint": "例: ○○のひとりごと"},
+        {"key": "tagline", "label": "サブタイトル", "hint": "例: 起業と暮らしの記録"},
+        {"key": "description", "label": "ブログの紹介文", "multiline": true, "hint": "どんなブログか、何を発信するか"}
+      ]
+    },
+    {
+      "id": "profile",
+      "title": "プロフィール",
+      "type": "fields",
+      "fields": [
+        {"key": "avatar", "label": "プロフィール写真", "type": "image"},
+        {"key": "name", "label": "表示名（ペンネーム可）", "hint": "例: たなか ゆうこ"},
+        {"key": "title", "label": "肩書き", "hint": "例: フリーランスデザイナー / 起業準備中"},
+        {"key": "bio", "label": "自己紹介", "multiline": true, "hint": "経歴、活動内容、趣味など"},
+        {"key": "location", "label": "活動拠点", "hint": "例: 東京都"},
+        {"key": "career", "label": "経歴・実績", "multiline": true, "hint": "箇条書きで主な経歴"}
+      ]
+    },
+    {
+      "id": "contact",
+      "title": "連絡先・SNS",
+      "type": "fields",
+      "fields": [
+        {"key": "email", "label": "メールアドレス"},
+        {"key": "x_twitter", "label": "X (Twitter) URL"},
+        {"key": "instagram", "label": "Instagram URL"},
+        {"key": "youtube", "label": "YouTube URL"},
+        {"key": "note_url", "label": "note URL"},
+        {"key": "threads", "label": "Threads URL"},
+        {"key": "github", "label": "GitHub URL"},
+        {"key": "line_url", "label": "LINE公式 URL"}
+      ]
+    },
+    {
+      "id": "categories",
+      "title": "カテゴリ",
+      "type": "list",
+      "item_label_key": "name",
+      "item_subtitle_template": "{description}",
+      "fields": [
+        {"key": "name", "label": "カテゴリ名", "hint": "例: 起業日記"},
+        {"key": "slug", "label": "スラッグ（英数字）", "hint": "例: startup-diary"},
+        {"key": "description", "label": "カテゴリの説明"}
+      ]
+    },
+    {
+      "id": "services",
+      "title": "提供サービス（任意）",
+      "type": "list",
+      "item_label_key": "name",
+      "item_subtitle_template": "{price}",
+      "fields": [
+        {"key": "photo", "label": "サービス画像", "type": "image"},
+        {"key": "name", "label": "サービス名", "hint": "例: Webデザイン相談"},
+        {"key": "description", "label": "説明", "multiline": true},
+        {"key": "price", "label": "価格", "hint": "例: ¥5,000/60分"},
+        {"key": "booking_url", "label": "予約URL"}
+      ]
+    },
+    {
+      "id": "links",
+      "title": "おすすめリンク（任意）",
+      "type": "list",
+      "item_label_key": "title",
+      "item_subtitle_template": "{category}",
+      "fields": [
+        {"key": "title", "label": "リンクタイトル"},
+        {"key": "url", "label": "URL"},
+        {"key": "category", "label": "カテゴリ", "choices": ["おすすめ本", "愛用ツール", "参考サイト", "その他"]},
+        {"key": "description", "label": "一言コメント"}
+      ]
+    },
+    {
+      "id": "seo",
+      "title": "SEO・アクセス解析",
+      "type": "fields",
+      "fields": [
+        {"key": "ga_id", "label": "Google Analytics 測定ID", "hint": "例: G-XXXXXXXXXX"},
+        {"key": "gtm_id", "label": "Google Tag Manager ID", "hint": "例: GTM-XXXXXXX（任意）"},
+        {"key": "meta_description", "label": "サイト共通 meta description", "multiline": true, "hint": "検索結果に表示される説明文（120文字程度推奨）"},
+        {"key": "meta_keywords", "label": "meta keywords", "hint": "カンマ区切り"},
+        {"key": "og_image", "label": "OGP画像（SNSシェア時）", "type": "image", "hint": "1200x630px推奨"},
+        {"key": "favicon", "label": "ファビコン", "type": "image", "hint": "32x32px .png .ico"},
+        {"key": "structured_data_type", "label": "構造化データ", "choices": ["Person", "Organization", "なし"]},
+        {"key": "noindex_pages", "label": "noindexにするページ", "hint": "カンマ区切り"}
+      ]
+    }
+  ],
+
+  "site_styles": ["ミニマル・クリーン", "マガジン風", "ナチュラル・温かみ", "ダーク・モダン"],
+  "color_themes": ["モノトーン（白黒基調）", "インク＆ペーパー（紺×クリーム）", "サンセット（暖色系）", "フォレスト（深緑×白）"],
+
+  "default_pages": [
+    {"filename": "index.html", "title": "トップページ", "description": "最新記事一覧、プロフィール概要、カテゴリナビ"},
+    {"filename": "about.html", "title": "プロフィール", "description": "自己紹介、経歴、SNSリンク"},
+    {"filename": "services.html", "title": "サービス", "description": "提供サービス一覧と料金"},
+    {"filename": "contact.html", "title": "お問い合わせ", "description": "メールフォーム、SNSリンク"}
+  ],
+
+  "default_data": {
+    "basic": {"blog_name": "", "tagline": "", "description": "", "hero_image": ""},
+    "profile": {"avatar": "", "name": "", "title": "", "bio": "", "location": "", "career": ""},
+    "contact": {"email": "", "x_twitter": "", "instagram": "", "youtube": "", "note_url": "", "threads": "", "github": "", "line_url": ""},
+    "categories": [],
+    "services": [],
+    "links": [],
+    "seo": {"ga_id": "", "gtm_id": "", "meta_description": "", "meta_keywords": "", "og_image": "", "favicon": "", "structured_data_type": "Person", "noindex_pages": ""}
+  }
+}

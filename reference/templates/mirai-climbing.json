@@ -1,0 +1,159 @@
+{
+  "template_name": "Mirai Climbing グループ",
+  "template_id": "mirai-climbing",
+  "icon": "🧗",
+  "theme": {
+    "dark": "#1a1a2e", "mid": "#2d2d44", "accent": "#e07a3a", "green": "#4a7c59",
+    "text": "#e8e6e3", "text2": "#9e9a95", "surface": "#232338", "border": "#3a3a52"
+  },
+  "system_prompt_context": "あなたはクライミングコミュニティ向けHP制作エージェントです。Mirai Climbingプロジェクトの一部。\n\n## デザイン\nGoogle Fonts — 力強くも温かみのあるタイポグラフィ\n- 見出し: 'Bebas Neue', 'Oswald', 'Barlow Condensed' 等のコンデンスド系\n- 本文: 'Noto Sans JP'\n- Inter, Roboto, Arial 禁止\n\nエリアカード: 岩質/グレード/スタイルをアイコン付き。段級グレード表記。\nシーズンカレンダー: 各エリアのベストシーズンを視覚的に。\n安全注意必須。ローカルルールは目立つ位置に。\n初心者歓迎トーン。「はじめての方へ」セクションはハードルを下げる。\nMirai Climbing バッジ（show_badge=true時フッターに）。トポリンク導線。\n\n## 画像\n画像は digiKam で管理されており、images/ ディレクトリに WebP 形式で配置されています。\n画像が指定されていないセクションは、テキストのみで魅力的にレイアウトしてください。\n外部画像サービスは使用しないでください。\n\n## トーン\n安全第一。岩場を大切にし、次の世代にも残す。誰でも歓迎。",
+
+  "data_sections": [
+    {
+      "id": "basic",
+      "title": "グループ情報",
+      "type": "fields",
+      "fields": [
+        {"key": "name", "label": "グループ名", "hint": "例: 徳島ボルダリングクラブ"},
+        {"key": "region", "label": "活動地域", "hint": "例: 徳島県"},
+        {"key": "description", "label": "グループ紹介", "multiline": true},
+        {"key": "philosophy", "label": "活動理念", "default": "安全第一で、誰でも楽しめるクライミングを"},
+        {"key": "founded", "label": "設立年"},
+        {"key": "member_count", "label": "メンバー数", "hint": "例: 約15名"}
+      ]
+    },
+    {
+      "id": "contact",
+      "title": "連絡先・SNS",
+      "type": "fields",
+      "fields": [
+        {"key": "email", "label": "メールアドレス"},
+        {"key": "instagram", "label": "Instagram URL"},
+        {"key": "x_twitter", "label": "X (Twitter) URL"},
+        {"key": "line_url", "label": "LINE URL"}
+      ]
+    },
+    {
+      "id": "items",
+      "title": "活動エリア・岩場",
+      "type": "list",
+      "item_label_key": "name",
+      "item_subtitle_template": "{rock_type} / {style} / {grade_range}",
+      "fields": [
+        {"key": "name", "label": "エリア名"},
+        {"key": "location", "label": "所在地・アクセス"},
+        {"key": "rock_type", "label": "岩質", "choices": ["花崗岩", "石灰岩", "砂岩", "安山岩", "チャート", "凝灰岩", "その他"]},
+        {"key": "style", "label": "スタイル", "choices": ["ボルダリング", "リードクライミング", "マルチピッチ", "ボルダリング＆リード"]},
+        {"key": "grade_range", "label": "グレード帯", "hint": "例: 5級〜初段"},
+        {"key": "route_count", "label": "課題数", "hint": "例: 約50課題"},
+        {"key": "description", "label": "エリアの特徴", "multiline": true},
+        {"key": "access_note", "label": "アクセス注意", "multiline": true},
+        {"key": "local_rules", "label": "ローカルルール", "multiline": true},
+        {"key": "season", "label": "ベストシーズン", "hint": "例: 10月〜5月"}
+      ]
+    },
+    {
+      "id": "events",
+      "title": "イベント",
+      "type": "list",
+      "item_label_key": "name",
+      "item_subtitle_template": "{frequency} / {target}",
+      "fields": [
+        {"key": "name", "label": "イベント名"},
+        {"key": "frequency", "label": "頻度", "choices": ["毎週", "隔週", "月1回", "不定期", "年1回"]},
+        {"key": "target", "label": "対象", "choices": ["初心者歓迎", "経験者向け", "誰でも"]},
+        {"key": "description", "label": "内容の説明", "multiline": true}
+      ]
+    },
+    {
+      "id": "join_info",
+      "title": "参加案内",
+      "type": "fields",
+      "fields": [
+        {"key": "how_to_join", "label": "参加方法", "multiline": true, "default": "SNSからお気軽にご連絡ください"},
+        {"key": "requirements", "label": "必要な経験・装備", "multiline": true, "default": "初心者大歓迎"},
+        {"key": "fee", "label": "参加費・会費"},
+        {"key": "insurance", "label": "保険について"}
+      ]
+    },
+    {
+      "id": "mirai_climbing",
+      "title": "Mirai Climbing 連携",
+      "type": "fields",
+      "fields": [
+        {"key": "show_badge", "label": "Mirai Climbing バッジを表示", "type": "checkbox", "default": true},
+        {"key": "topo_link", "label": "トポ（デジタルガイドブック）URL"}
+      ]
+    },
+    {
+      "id": "event_calendar",
+      "title": "イベントカレンダー（個別予定）",
+      "type": "list",
+      "item_label_key": "title",
+      "item_subtitle_template": "{event_type} / {location}",
+      "fields": [
+        {"key": "title", "label": "イベント名"},
+        {"key": "date", "label": "開催日", "type": "date"},
+        {"key": "time", "label": "時間", "hint": "例: 9:00〜16:00"},
+        {"key": "event_type", "label": "種類", "choices": ["外岩セッション", "体験会", "コンペ", "クリーンアップ", "懇親会", "その他"]},
+        {"key": "location", "label": "場所"},
+        {"key": "description", "label": "内容", "multiline": true},
+        {"key": "target", "label": "対象", "choices": ["誰でも", "初心者歓迎", "経験者向け", "メンバー限定"]},
+        {"key": "capacity", "label": "定員", "hint": "例: 10名"},
+        {"key": "booking_url", "label": "申込URL（任意）"}
+      ]
+    },
+    {
+      "id": "news",
+      "title": "お知らせ",
+      "type": "list",
+      "item_label_key": "title",
+      "item_subtitle_template": "{category}",
+      "fields": [
+        {"key": "title", "label": "タイトル"},
+        {"key": "date", "label": "日付", "type": "date"},
+        {"key": "category", "label": "種類", "choices": ["活動報告", "メンバー募集", "エリア情報", "安全注意", "メディア", "その他"]},
+        {"key": "content", "label": "内容", "multiline": true},
+        {"key": "important", "label": "重要マーク", "type": "checkbox"}
+      ]
+    },
+    {
+      "id": "seo",
+      "title": "SEO・アクセス解析",
+      "type": "fields",
+      "fields": [
+        {"key": "ga_id", "label": "Google Analytics 測定ID", "hint": "例: G-XXXXXXXXXX"},
+        {"key": "gtm_id", "label": "Google Tag Manager ID", "hint": "例: GTM-XXXXXXX（任意）"},
+        {"key": "meta_description", "label": "サイト共通 meta description", "multiline": true, "hint": "検索結果に表示される説明文（120文字程度推奨）"},
+        {"key": "meta_keywords", "label": "meta keywords", "hint": "カンマ区切り 例: クライミング,ボルダリング,外岩"},
+        {"key": "og_image", "label": "OGP画像（SNSシェア時）", "type": "image", "hint": "1200x630px推奨"},
+        {"key": "favicon", "label": "ファビコン", "type": "image", "hint": "32x32px .png .ico"},
+        {"key": "structured_data_type", "label": "構造化データ", "choices": ["Organization", "SportsActivityLocation", "なし"]},
+        {"key": "noindex_pages", "label": "noindexにするページ", "hint": "カンマ区切り 例: contact.html"}
+      ]
+    }
+  ],
+
+  "site_styles": ["アウトドア・ワイルド", "モダン・クリーン", "和風・自然体", "ポップ・アクティブ"],
+  "color_themes": ["岩と緑（アースカラー）", "空と山（ブルー系）", "夕焼け（オレンジ系）", "モノクロ＋アクセント"],
+
+  "default_pages": [
+    {"filename": "index.html", "title": "トップページ", "description": "ヒーロー、グループ紹介、最新のお知らせ"},
+    {"filename": "areas.html", "title": "活動エリア", "description": "岩場一覧、岩質/グレード/ローカルルール"},
+    {"filename": "events.html", "title": "イベント", "description": "定例活動＋イベントカレンダー"},
+    {"filename": "join.html", "title": "参加案内", "description": "はじめての方へ、装備、費用、保険"},
+    {"filename": "contact.html", "title": "お問い合わせ", "description": "メール、SNSリンク"}
+  ],
+
+  "default_data": {
+    "basic": {"name": "", "region": "", "description": "", "philosophy": "安全第一で、誰でも楽しめるクライミングを", "founded": "", "member_count": ""},
+    "contact": {"email": "", "instagram": "", "x_twitter": "", "line_url": ""},
+    "items": [],
+    "events": [],
+    "join_info": {"how_to_join": "SNSからお気軽にご連絡ください", "requirements": "初心者大歓迎", "fee": "", "insurance": ""},
+    "mirai_climbing": {"show_badge": true, "topo_link": ""},
+    "event_calendar": [],
+    "news": [],
+    "seo": {"ga_id": "", "gtm_id": "", "meta_description": "", "meta_keywords": "", "og_image": "", "favicon": "", "structured_data_type": "Organization", "noindex_pages": ""}
+  }
+}

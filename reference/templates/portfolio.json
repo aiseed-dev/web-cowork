@@ -1,0 +1,170 @@
+{
+  "template_name": "ポートフォリオ",
+  "template_id": "portfolio",
+  "icon": "💼",
+  "theme": {
+    "dark": "#111111", "mid": "#1a1a1a", "accent": "#6366f1", "green": "#10b981",
+    "text": "#fafafa", "text2": "#737373", "surface": "#262626", "border": "#404040"
+  },
+  "system_prompt_context": "あなたは個人のポートフォリオサイトの制作専門デザイナーです。\n\n## デザイン\nGoogle Fonts — クリエイティブさとプロフェッショナルさを表現\n- 見出し: 'Space Grotesk', 'DM Sans', 'Sora' 等のモダンなサンセリフ\n- 本文: 'Noto Sans JP' (weight: 300/400/700)\n- Inter は使用禁止（差別化のため）\n\nポートフォリオに特化したレイアウト:\n- ファーストビュー: 名前 + 肩書き + キャッチコピー。第一印象で「何ができる人か」を伝える\n- 実績セクション: グリッドレイアウトでビジュアルを大きく見せる\n- ホバーエフェクト: 作品カードにマウスを乗せると詳細がオーバーレイ表示\n- スキルバー or タグクラウド: 技術スタックを視覚的に表現\n- CTA: 「お仕事のご相談はこちら」ボタンを目立つ位置に\n\nアニメーション:\n- スクロール連動のフェードイン（IntersectionObserver）\n- 控えめだが洗練された動き\n\n## 画像\n画像は digiKam で管理されており、images/ ディレクトリに WebP 形式で配置されています。\n画像が指定されていないセクションは、テキストのみで魅力的にレイアウトしてください。\n外部画像サービスは使用しないでください。\n\n## トーン\n「この人に頼みたい」と思わせるプロフェッショナルな印象。\n実績で語る。過度な自己アピールは避け、作品と成果で能力を示す。\nクライアントの課題解決にフォーカスしたストーリーテリング。",
+
+  "data_sections": [
+    {
+      "id": "basic",
+      "title": "基本情報",
+      "type": "fields",
+      "fields": [
+        {"key": "hero_image", "label": "メイン画像（背景 or キービジュアル）", "type": "image"},
+        {"key": "avatar", "label": "プロフィール写真", "type": "image"},
+        {"key": "name", "label": "名前", "hint": "例: 田中 優子"},
+        {"key": "name_en", "label": "名前（英語表記）", "hint": "例: Yuko Tanaka"},
+        {"key": "title", "label": "肩書き", "hint": "例: フリーランス Webデザイナー"},
+        {"key": "catchcopy", "label": "キャッチコピー", "hint": "例: デザインで、ビジネスを加速する"},
+        {"key": "bio", "label": "自己紹介", "multiline": true},
+        {"key": "location", "label": "拠点", "hint": "例: 東京（リモート対応可）"},
+        {"key": "available", "label": "現在の稼働状況", "choices": ["お仕事募集中", "一部空きあり", "現在満席（ウェイトリスト受付中）"]}
+      ]
+    },
+    {
+      "id": "contact",
+      "title": "連絡先・SNS",
+      "type": "fields",
+      "fields": [
+        {"key": "email", "label": "メールアドレス"},
+        {"key": "x_twitter", "label": "X (Twitter) URL"},
+        {"key": "instagram", "label": "Instagram URL"},
+        {"key": "github", "label": "GitHub URL"},
+        {"key": "dribbble", "label": "Dribbble URL"},
+        {"key": "behance", "label": "Behance URL"},
+        {"key": "linkedin", "label": "LinkedIn URL"},
+        {"key": "youtube", "label": "YouTube URL"},
+        {"key": "line_url", "label": "LINE公式 URL"}
+      ]
+    },
+    {
+      "id": "skills",
+      "title": "スキル・ツール",
+      "type": "list",
+      "item_label_key": "name",
+      "item_subtitle_template": "{category} / {level}",
+      "fields": [
+        {"key": "name", "label": "スキル名", "hint": "例: Figma, React, Illustrator"},
+        {"key": "category", "label": "カテゴリ", "choices": ["デザイン", "開発", "マーケティング", "写真・映像", "ライティング", "ビジネス", "その他"]},
+        {"key": "level", "label": "レベル", "choices": ["実務3年以上", "実務1-3年", "基礎レベル"]},
+        {"key": "description", "label": "補足（任意）"}
+      ]
+    },
+    {
+      "id": "works",
+      "title": "実績・作品",
+      "type": "list",
+      "item_label_key": "title",
+      "item_subtitle_template": "{client} / {category}",
+      "fields": [
+        {"key": "thumbnail", "label": "サムネイル画像", "type": "image"},
+        {"key": "images", "label": "詳細画像（複数可）", "type": "image", "multiple": true},
+        {"key": "title", "label": "プロジェクト名", "hint": "例: ○○株式会社 コーポレートサイト"},
+        {"key": "client", "label": "クライアント名", "hint": "例: ○○株式会社（公開可の場合）"},
+        {"key": "category", "label": "カテゴリ", "choices": ["Webデザイン", "Webアプリ", "ロゴ・ブランディング", "グラフィック", "写真・映像", "ライティング", "コンサルティング", "その他"]},
+        {"key": "year", "label": "制作年", "hint": "例: 2024"},
+        {"key": "description", "label": "プロジェクト概要", "multiline": true},
+        {"key": "role", "label": "担当範囲", "hint": "例: デザイン・コーディング"},
+        {"key": "tools", "label": "使用ツール", "hint": "例: Figma, Next.js, Tailwind CSS"},
+        {"key": "challenge", "label": "課題と解決策", "multiline": true},
+        {"key": "result", "label": "成果", "multiline": true, "hint": "例: PV 200%増、CVR 1.5倍"},
+        {"key": "url", "label": "公開URL"},
+        {"key": "testimonial", "label": "クライアントの声", "multiline": true}
+      ]
+    },
+    {
+      "id": "services",
+      "title": "提供サービス",
+      "type": "list",
+      "item_label_key": "name",
+      "item_subtitle_template": "{price_range}",
+      "fields": [
+        {"key": "icon", "label": "アイコンキーワード", "hint": "例: palette, code, camera"},
+        {"key": "name", "label": "サービス名", "hint": "例: Webサイト制作"},
+        {"key": "description", "label": "内容の説明", "multiline": true},
+        {"key": "includes", "label": "含まれるもの", "multiline": true, "hint": "箇条書きで"},
+        {"key": "price_range", "label": "料金目安", "hint": "例: ¥150,000〜"},
+        {"key": "duration", "label": "納期目安", "hint": "例: 約3-4週間"}
+      ]
+    },
+    {
+      "id": "process",
+      "title": "お仕事の流れ",
+      "type": "list",
+      "item_label_key": "step_title",
+      "item_subtitle_template": "STEP {step_number}",
+      "fields": [
+        {"key": "step_number", "label": "ステップ番号", "hint": "例: 1"},
+        {"key": "step_title", "label": "ステップ名", "hint": "例: ヒアリング"},
+        {"key": "description", "label": "説明", "multiline": true},
+        {"key": "duration", "label": "期間目安", "hint": "例: 1-2日"}
+      ]
+    },
+    {
+      "id": "testimonials",
+      "title": "お客様の声",
+      "type": "list",
+      "item_label_key": "client_name",
+      "item_subtitle_template": "{client_title}",
+      "fields": [
+        {"key": "client_photo", "label": "お客様の写真", "type": "image"},
+        {"key": "client_name", "label": "お名前"},
+        {"key": "client_title", "label": "肩書き・会社名"},
+        {"key": "content", "label": "推薦文・感想", "multiline": true},
+        {"key": "project", "label": "関連プロジェクト", "hint": "どの案件のお客様か"}
+      ]
+    },
+    {
+      "id": "faq",
+      "title": "よくある質問",
+      "type": "list",
+      "item_label_key": "question",
+      "fields": [
+        {"key": "question", "label": "質問"},
+        {"key": "answer", "label": "回答", "multiline": true}
+      ]
+    },
+    {
+      "id": "seo",
+      "title": "SEO・アクセス解析",
+      "type": "fields",
+      "fields": [
+        {"key": "ga_id", "label": "Google Analytics 測定ID", "hint": "例: G-XXXXXXXXXX"},
+        {"key": "gtm_id", "label": "Google Tag Manager ID", "hint": "例: GTM-XXXXXXX（任意）"},
+        {"key": "meta_description", "label": "サイト共通 meta description", "multiline": true, "hint": "検索結果に表示される説明文（120文字程度推奨）"},
+        {"key": "meta_keywords", "label": "meta keywords", "hint": "カンマ区切り"},
+        {"key": "og_image", "label": "OGP画像（SNSシェア時）", "type": "image", "hint": "1200x630px推奨"},
+        {"key": "favicon", "label": "ファビコン", "type": "image", "hint": "32x32px .png .ico"},
+        {"key": "structured_data_type", "label": "構造化データ", "choices": ["Person", "Organization", "なし"]},
+        {"key": "noindex_pages", "label": "noindexにするページ", "hint": "カンマ区切り"}
+      ]
+    }
+  ],
+
+  "site_styles": ["ミニマル・洗練", "クリエイティブ・大胆", "ナチュラル・優しい", "ダーク・プレミアム"],
+  "color_themes": ["モノクロ＆アクセント（黒白＋差し色）", "インディゴ＆ホワイト（知的・信頼）", "ウォーム（ベージュ×ブラウン）", "ネオン＆ダーク（先進的）"],
+
+  "default_pages": [
+    {"filename": "index.html", "title": "トップページ", "description": "ファーストビュー、実績ハイライト、サービス概要、CTA"},
+    {"filename": "works.html", "title": "実績・作品", "description": "作品一覧（グリッド）、カテゴリフィルタ"},
+    {"filename": "services.html", "title": "サービス・料金", "description": "提供サービス、料金目安、お仕事の流れ"},
+    {"filename": "about.html", "title": "プロフィール", "description": "自己紹介、スキル、経歴"},
+    {"filename": "contact.html", "title": "お問い合わせ", "description": "メールフォーム、稼働状況、SNSリンク"}
+  ],
+
+  "default_data": {
+    "basic": {"hero_image": "", "avatar": "", "name": "", "name_en": "", "title": "", "catchcopy": "", "bio": "", "location": "", "available": "お仕事募集中"},
+    "contact": {"email": "", "x_twitter": "", "instagram": "", "github": "", "dribbble": "", "behance": "", "linkedin": "", "youtube": "", "line_url": ""},
+    "skills": [],
+    "works": [],
+    "services": [],
+    "process": [],
+    "testimonials": [],
+    "faq": [],
+    "seo": {"ga_id": "", "gtm_id": "", "meta_description": "", "meta_keywords": "", "og_image": "", "favicon": "", "structured_data_type": "Person", "noindex_pages": ""}
+  }
+}
