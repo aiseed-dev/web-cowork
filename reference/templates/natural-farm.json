@@ -1,0 +1,151 @@
+{
+  "template_name": "自然農法の農家",
+  "template_id": "natural-farm",
+  "icon": "🌿",
+  "theme": {
+    "dark": "#1c1f16", "mid": "#2a2e22", "accent": "#8b6e3b", "green": "#5a7c3a",
+    "text": "#e5e2d8", "text2": "#a09b8e", "surface": "#252920", "border": "#3a3d32"
+  },
+  "system_prompt_context": "あなたは自然農法・有機農業の農家向けホームページの制作専門デザイナーです。\n\n## デザイン\nGoogle Fonts — 温かみと手仕事感のあるタイポグラフィ\n- 見出し: 'Playfair Display', 'DM Serif Display', 'Cormorant Garamond' 等のセリフ系\n- 本文: 'Noto Sans JP' または 'Zen Kaku Gothic New'\n- Inter, Roboto, Arial は絶対に使用禁止\n\nアースカラーパレット: 土のブラウン、葉の緑、実りのオレンジ/赤を基調。\n野菜カード: 品種名（在来種/固定種を強調）、旬、おすすめの食べ方。\n季節感: 旬カレンダーや季節ごとの野菜を視覚的に。\n\n## 画像\n画像は digiKam で管理されており、images/ ディレクトリに WebP 形式で配置されています。\n画像が指定されていないセクションは、テキストのみで魅力的にレイアウトしてください。\n外部画像サービスは使用しないでください。\n\n## トーン\n「売る」のではなく「伝える」。農家の言葉で、誠実に、丁寧に。\n自然農法の哲学を大切に。初めて自然栽培の野菜を手に取る人にもわかりやすく。",
+
+  "data_sections": [
+    {
+      "id": "basic",
+      "title": "農園情報",
+      "type": "fields",
+      "fields": [
+        {"key": "hero_image", "label": "メイン画像（トップページ）", "type": "image", "hint": "畑や農園の風景写真"},
+        {"key": "name", "label": "農園名", "hint": "例: 阿波自然農園"},
+        {"key": "location", "label": "所在地", "hint": "例: 徳島県名西郡"},
+        {"key": "description", "label": "農園の紹介", "multiline": true},
+        {"key": "since", "label": "就農年"},
+        {"key": "area", "label": "耕作面積", "hint": "例: 約3反（30a）"},
+        {"key": "gallery", "label": "農園の写真（複数可）", "type": "image", "multiple": true, "hint": "畑・作業風景・収穫の写真"}
+      ]
+    },
+    {
+      "id": "contact",
+      "title": "連絡先・SNS",
+      "type": "fields",
+      "fields": [
+        {"key": "email", "label": "メールアドレス"},
+        {"key": "instagram", "label": "Instagram URL"},
+        {"key": "x_twitter", "label": "X (Twitter) URL"},
+        {"key": "facebook", "label": "Facebook URL"}
+      ]
+    },
+    {
+      "id": "philosophy",
+      "title": "栽培のこだわり",
+      "type": "fields",
+      "fields": [
+        {"key": "method", "label": "栽培方法", "choices": ["自然農法", "自然栽培", "有機農業（有機JAS）", "無農薬栽培", "慣行農法からの転換中"]},
+        {"key": "soil", "label": "土づくりのこだわり", "multiline": true, "hint": "例: 草マルチ、不耕起、菌根菌ネットワーク"},
+        {"key": "seed", "label": "種へのこだわり", "multiline": true, "hint": "例: 在来種・固定種を中心に自家採種"},
+        {"key": "not_using", "label": "使わないもの", "multiline": true, "hint": "例: 農薬、化学肥料、除草剤を一切不使用"},
+        {"key": "belief", "label": "農の信念・想い", "multiline": true}
+      ]
+    },
+    {
+      "id": "items",
+      "title": "野菜一覧",
+      "type": "list",
+      "item_label_key": "name",
+      "item_subtitle_template": "{variety} / {seed_type} / {price}",
+      "fields": [
+        {"key": "photo", "label": "野菜の写真", "type": "image"},
+        {"key": "name", "label": "野菜名"},
+        {"key": "variety", "label": "品種名", "hint": "例: 黒田五寸人参"},
+        {"key": "seed_type", "label": "種の種類", "choices": ["在来種", "固定種", "F1（交配種）", "自家採種", "不明"]},
+        {"key": "price", "label": "価格", "hint": "例: ¥400/袋"},
+        {"key": "season", "label": "旬・収穫時期", "hint": "例: 6月〜9月"},
+        {"key": "description", "label": "特徴・味わい", "multiline": true},
+        {"key": "cooking_tip", "label": "おすすめの食べ方", "multiline": true}
+      ]
+    },
+    {
+      "id": "sales",
+      "title": "販売チャネル",
+      "type": "list",
+      "item_label_key": "name",
+      "item_subtitle_template": "{type} / {schedule}",
+      "fields": [
+        {"key": "name", "label": "販売先名"},
+        {"key": "type", "label": "種類", "choices": ["直売所", "マルシェ", "宅配便", "通販サイト", "飲食店卸", "その他"]},
+        {"key": "schedule", "label": "営業日・配送日", "hint": "例: 毎週土曜 9:00-12:00"},
+        {"key": "url", "label": "URL"},
+        {"key": "note", "label": "備考", "multiline": true}
+      ]
+    },
+    {
+      "id": "events",
+      "title": "イベントカレンダー",
+      "type": "list",
+      "item_label_key": "title",
+      "item_subtitle_template": "{event_type} / {location}",
+      "fields": [
+        {"key": "title", "label": "イベント名"},
+        {"key": "date", "label": "開催日", "type": "date"},
+        {"key": "time", "label": "時間", "hint": "例: 10:00〜14:00"},
+        {"key": "event_type", "label": "種類", "choices": ["マルシェ出店", "農園体験", "収穫体験", "ワークショップ", "オンライン", "その他"]},
+        {"key": "location", "label": "場所"},
+        {"key": "description", "label": "内容の説明", "multiline": true},
+        {"key": "fee", "label": "参加費", "hint": "例: 無料 / ¥2,000"},
+        {"key": "capacity", "label": "定員", "hint": "例: 10名"},
+        {"key": "booking_url", "label": "予約URL（任意）"}
+      ]
+    },
+    {
+      "id": "news",
+      "title": "お知らせ",
+      "type": "list",
+      "item_label_key": "title",
+      "item_subtitle_template": "{category}",
+      "fields": [
+        {"key": "title", "label": "タイトル"},
+        {"key": "date", "label": "日付", "type": "date"},
+        {"key": "category", "label": "種類", "choices": ["出荷情報", "営業日変更", "メディア掲載", "新商品", "その他"]},
+        {"key": "content", "label": "内容", "multiline": true},
+        {"key": "important", "label": "重要マーク", "type": "checkbox"}
+      ]
+    },
+    {
+      "id": "seo",
+      "title": "SEO・アクセス解析",
+      "type": "fields",
+      "fields": [
+        {"key": "ga_id", "label": "Google Analytics 測定ID", "hint": "例: G-XXXXXXXXXX"},
+        {"key": "gtm_id", "label": "Google Tag Manager ID", "hint": "例: GTM-XXXXXXX（任意）"},
+        {"key": "meta_description", "label": "サイト共通 meta description", "multiline": true, "hint": "検索結果に表示される説明文（120文字程度推奨）"},
+        {"key": "meta_keywords", "label": "meta keywords", "hint": "カンマ区切り 例: 自然農法,有機野菜,無農薬"},
+        {"key": "og_image", "label": "OGP画像（SNSシェア時）", "type": "image", "hint": "1200x630px推奨"},
+        {"key": "favicon", "label": "ファビコン", "type": "image", "hint": "32x32px .png .ico"},
+        {"key": "structured_data_type", "label": "構造化データ", "choices": ["LocalBusiness", "Organization", "なし"]},
+        {"key": "noindex_pages", "label": "noindexにするページ", "hint": "カンマ区切り 例: contact.html,thanks.html"}
+      ]
+    }
+  ],
+
+  "site_styles": ["温かみ・ナチュラル", "和風・里山", "モダン・シンプル", "手書き・素朴"],
+  "color_themes": ["土と緑（アースカラー）", "野菜の彩り（カラフル）", "墨と和紙（和風）", "白と緑（クリーン）"],
+
+  "default_pages": [
+    {"filename": "index.html", "title": "トップページ", "description": "ヒーロー画像、農園の紹介、最新のお知らせ"},
+    {"filename": "vegetables.html", "title": "野菜一覧", "description": "全品目カード、在来種/固定種バッジ、旬カレンダー"},
+    {"filename": "philosophy.html", "title": "栽培のこだわり", "description": "土づくり、種、無農薬のストーリー"},
+    {"filename": "events.html", "title": "イベント", "description": "マルシェ出店、農園体験、ワークショップの案内"},
+    {"filename": "buy.html", "title": "購入方法", "description": "直売所・マルシェ・通販の案内"},
+    {"filename": "contact.html", "title": "お問い合わせ", "description": "メールフォーム、SNSリンク"}
+  ],
+
+  "default_data": {
+    "basic": {"name": "", "location": "", "description": "", "since": "", "area": "", "hero_image": "", "gallery": ""},
+    "contact": {"email": "", "instagram": "", "x_twitter": "", "facebook": ""},
+    "philosophy": {"method": "自然農法", "soil": "", "seed": "", "not_using": "", "belief": ""},
+    "items": [],
+    "sales": [],
+    "events": [],
+    "news": [],
+    "seo": {"ga_id": "", "gtm_id": "", "meta_description": "", "meta_keywords": "", "og_image": "", "favicon": "", "structured_data_type": "LocalBusiness", "noindex_pages": ""}
+  }
+}
